@@ -17,13 +17,22 @@
       <Border Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="10" Padding="16">
         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
           <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4">
-            <TextBlock Text="WinShift" FontSize="24" FontWeight="Bold" Foreground="#F0F6FC" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="WinShift" FontSize="24" FontWeight="Bold" Foreground="#F0F6FC" />
+              <Border Background="#1F2937" CornerRadius="10" Padding="8,2" VerticalAlignment="Center">
+                <TextBlock AutomationProperties.AutomationId="App.VersionBadge" Text="{Binding CurrentVersionBadge}" FontSize="11" Foreground="#8B949E" />
+              </Border>
+            </StackPanel>
             <TextBlock AutomationProperties.AutomationId="Wizard.StepIndicator"
                        Text="{Binding StepIndicatorText}"
                        Foreground="#8B949E" FontSize="13" />
           </StackPanel>
 
           <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button AutomationProperties.AutomationId="Update.CheckButton"
+                    Content="Aggiornamenti"
+                    Command="{Binding CheckForUpdatesCommand}"
+                    ToolTip.Tip="Controlla se è disponibile una nuova versione verificata SHA-256 su GitHub" />
             <Button AutomationProperties.AutomationId="Help.TutorialButton"
                     Content="{Binding TutorialButtonText}"
                     Command="{Binding ToggleTutorialCommand}"
@@ -48,6 +57,25 @@
                   Background="#1C2128" CornerRadius="6" Padding="10,6" Margin="0,10,0,0">
             <TextBlock Text="{Binding ElevationBannerText}" FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap" />
           </Border>
+        </Grid>
+      </Border>
+
+      <!-- Banner Aggiornamenti Automatici -->
+      <Border AutomationProperties.AutomationId="Update.BannerPanel"
+              IsVisible="{Binding IsUpdateBannerVisible}"
+              Background="#0F241B" BorderBrush="#238636" BorderThickness="1" CornerRadius="10" Padding="12">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+          <StackPanel Grid.Column="0" Spacing="2">
+            <TextBlock Text="{Binding UpdateBannerText}" FontWeight="SemiBold" Foreground="#7EE787" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding UpdateStatusText}" FontSize="12" Foreground="#C9D1D9" TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Grid.Column="1"
+                  AutomationProperties.AutomationId="Update.ApplyButton"
+                  Content="Aggiorna Ora (Automatico)"
+                  Command="{Binding ApplyUpdateCommand}"
+                  IsVisible="{Binding CanApplyUpdate}"
+                  VerticalAlignment="Center" />
+          <Button Grid.Column="2" Content="Chiudi" Command="{Binding DismissUpdateBannerCommand}" VerticalAlignment="Center" />
         </Grid>
       </Border>
 

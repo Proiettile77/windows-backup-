@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinShift.Core.Abstractions.Models;
 using WinShift.Core.Execution;
+using WinShift.Core.Updates;
 using WinShift.Gui.Services;
 
 namespace WinShift.Gui.ViewModels;
@@ -114,21 +115,59 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
     private readonly WinShiftEngine _engine;
     private readonly IUacElevator _uacElevator;
+    private readonly IUpdateService _updateService;
+    private readonly bool _ownsUpdateService;
+    private readonly Action? _onRequestClose;
     private readonly string? _manifestsDir;
+    private UpdateCheckResult? _latestUpdate;
     private ResaleAppItemViewModel? _pendingKeepIntactItem;
     private string _pendingKeepIntactPreviousPolicy = nameof(ResalePolicyChoice.KeepClean);
     private bool _disposed;
 
-    public MainWindowViewModel(WinShiftEngine engine, string? manifestsDir = null, IUacElevator? uacElevator = null)
+    public MainWindowViewModel(
+        WinShiftEngine engine,
+        string? manifestsDir = null,
+        IUacElevator? uacElevator = null,
+        IUpdateService? updateService = null,
+        Action? onRequestClose = null)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _manifestsDir = manifestsDir;
         _uacElevator = uacElevator ?? new WindowsUacElevator();
+        if (updateService is not null)
+        {
+            _updateService = updateService;
+            _ownsUpdateService = false;
+        }
+        else
+        {
+            _updateService = new GitHubUpdateService();
+            _ownsUpdateService = true;
+        }
+
+        _onRequestClose = onRequestClose;
+        CurrentVersionBadge = $"v{_updateService.GetCurrentVersion()}";
 
         RefreshPrivilegeIndicator();
         UpdateStepIndicator();
-        AppendLog("WinShift avviato in modalità sicura (sola lettura / dry-run di default).");
+        AppendLog($"WinShift {CurrentVersionBadge} avviato in modalità sicura (sola lettura / dry-run di default).");
     }
+
+    // Auto-update state
+    [ObservableProperty]
+    private string _currentVersionBadge = "v0.1.0";
+
+    [ObservableProperty]
+    private bool _isUpdateBannerVisible;
+
+    [ObservableProperty]
+    private string _updateBannerText = string.Empty;
+
+    [ObservableProperty]
+    private bool _canApplyUpdate;
+
+    [ObservableProperty]
+    private string _updateStatusText = string.Empty;
 
     // Navigation: -1 = Dedicated Scan Screen, 0 = Snapshot & Revert, 1 = Personal Clone, 2 = Resale Handover
     [ObservableProperty]
@@ -1070,6 +1109,101 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             .ToArray();
     }
 
+    public Task CheckForUpdatesSilentAsync() => CheckForUpdatesCoreAsync(silentIfUpToDate: true);
+
+    [RelayCommand]
+    private Task CheckForUpdatesAsync() => CheckForUpdatesCoreAsync(silentIfUpToDate: false);
+
+    private async Task CheckForUpdatesCoreAsync(bool silentIfUpToDate)
+    {
+        try
+        {
+            if (!silentIfUpToDate)
+            {
+                UpdateStatusText = "Controllo aggiornamenti su GitHub...";
+                AppendLog("Controllo aggiornamenti su GitHub Releases...");
+            }
+
+            var result = await _updateService.CheckForUpdatesAsync();
+            _latestUpdate = result;
+
+            if (result.IsUpdateAvailable && !string.IsNullOrWhiteSpace(result.LatestVersion))
+            {
+                IsUpdateBannerVisible = true;
+                CanApplyUpdate = !string.IsNullOrWhiteSpace(result.ZipDownloadUrl) && !string.IsNullOrWhiteSpace(result.ChecksumsUrl);
+                UpdateBannerText = $"Nuova versione disponibile: v{result.LatestVersion} (attuale: v{result.CurrentVersion}).";
+                UpdateStatusText = CanApplyUpdate
+                    ? "Premi 'Aggiorna Ora' per scaricare, verificare SHA-256 e installare automaticamente."
+                    : "Apri GitHub Releases per scaricare l'aggiornamento.";
+                AppendLog($"Aggiornamento disponibile: v{result.LatestVersion} ({result.ReleaseUrl}).");
+            }
+            else if (!silentIfUpToDate)
+            {
+                IsUpdateBannerVisible = true;
+                CanApplyUpdate = false;
+                UpdateBannerText = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                    ? $"WinShift è già aggiornato all'ultima versione (v{result.CurrentVersion})."
+                    : result.ErrorMessage;
+                UpdateStatusText = string.Empty;
+                AppendLog(UpdateBannerText);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!silentIfUpToDate)
+            {
+                var redacted = _engine.LogRedactor.Redact(ex.Message);
+                IsUpdateBannerVisible = true;
+                CanApplyUpdate = false;
+                UpdateBannerText = "Impossibile verificare aggiornamenti in questo momento.";
+                AppendLog($"[ERRORE UpdateCheck] {redacted}");
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task ApplyUpdateAsync()
+    {
+        if (_latestUpdate is null || !_latestUpdate.IsUpdateAvailable)
+        {
+            return;
+        }
+
+        try
+        {
+            CanApplyUpdate = false;
+            UpdateStatusText = $"Download e verifica SHA-256 di v{_latestUpdate.LatestVersion} in corso...";
+            AppendLog($"Avvio download e verifica SHA-256 per v{_latestUpdate.LatestVersion}...");
+
+            var res = await _updateService.DownloadVerifyAndApplyUpdateAsync(
+                _latestUpdate,
+                AppContext.BaseDirectory,
+                relaunchGuiAfterUpdate: true);
+
+            UpdateStatusText = res.Message;
+            AppendLog($"Update: {res.Message}");
+
+            if (res.Succeeded && res.RestartScheduled)
+            {
+                _onRequestClose?.Invoke();
+            }
+            else if (!res.Succeeded)
+            {
+                CanApplyUpdate = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            CanApplyUpdate = true;
+            var redacted = _engine.LogRedactor.Redact(ex.Message);
+            UpdateStatusText = "Aggiornamento non riuscito. Apri 'Log Tecnico' per i dettagli.";
+            AppendLog($"[ERRORE ApplyUpdate] {redacted}");
+        }
+    }
+
+    [RelayCommand]
+    private void DismissUpdateBanner() => IsUpdateBannerVisible = false;
+
     public void Dispose()
     {
         if (_disposed)
@@ -1078,6 +1212,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         _disposed = true;
+        if (_ownsUpdateService && _updateService is IDisposable disposableUpdate)
+        {
+            disposableUpdate.Dispose();
+        }
+
         _engine.Dispose();
     }
 }

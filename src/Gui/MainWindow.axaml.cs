@@ -25,8 +25,13 @@ public partial class MainWindow : Window
                 ? WinShiftEngine.Create(sandboxRoot: null)
                 : new WinShiftEngine(new Core.Platform.Sandbox.InMemoryPlatform(), enableHostManifestSource: true));
 
-        _viewModel = new MainWindowViewModel(engine, manifestsDir);
+        _viewModel = new MainWindowViewModel(engine, manifestsDir, onRequestClose: Close);
         DataContext = _viewModel;
+
+        if (string.IsNullOrWhiteSpace(sandboxRoot) && OperatingSystem.IsWindows())
+        {
+            Opened += (_, _) => _ = _viewModel.CheckForUpdatesSilentAsync();
+        }
 
         Closed += (_, _) => _viewModel.Dispose();
     }

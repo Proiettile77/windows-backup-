@@ -72,6 +72,19 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) and [docs/adr/0001-tech-stack.md](docs/ad
 
 ---
 
+## Installation & Automatic Updates (Windows 10/11 x64)
+
+### 1-Line PowerShell Install (No .NET SDK or Admin Required)
+```powershell
+irm https://raw.githubusercontent.com/Proiettile77/windows-backup-/main/scripts/install.ps1 | iex
+```
+This downloads the latest GitHub Release ZIP, **verifies its `SHA-256` checksum** against `SHA256SUMS.txt`, installs `WinShift.Gui.exe`, `winshift.exe`, `manifests/`, and `schemas/` into `%LOCALAPPDATA%\WinShift`, adds `winshift` to your user `PATH`, and creates Desktop & Start Menu shortcuts.
+
+- **Manual Download:** grab `WinShift-<version>-win-x64.zip` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Proiettile77/windows-backup-/releases).
+- **Automatic Updates:** `WinShift.Gui.exe` checks GitHub Releases on startup (and on demand via the **Aggiornamenti** button), verifies the `SHA-256` checksum of new releases, and applies updates in 1 click.
+
+---
+
 ## Quickstart (CLI)
 
 ```powershell
