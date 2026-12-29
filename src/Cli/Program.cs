@@ -10,6 +10,15 @@ internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
+        try
+        {
+            Console.OutputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        }
+        catch (IOException)
+        {
+            // Ignore when stdout handle is unavailable in non-interactive hosts.
+        }
+
         var jsonMode = args.Any(static a => string.Equals(a, "--json", StringComparison.OrdinalIgnoreCase));
         var fallbackRedactor = new LogRedactor();
 

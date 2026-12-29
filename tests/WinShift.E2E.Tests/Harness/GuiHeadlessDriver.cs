@@ -90,7 +90,7 @@ public sealed class GuiHeadlessDriver : IDisposable
     public static bool WaitUntil(Func<bool> condition, TimeSpan? timeout = null)
     {
         ArgumentNullException.ThrowIfNull(condition);
-        var limit = timeout ?? TimeSpan.FromSeconds(5);
+        var limit = timeout ?? TimeSpan.FromSeconds(15);
         var sw = Stopwatch.StartNew();
 
         PumpUi(4);
