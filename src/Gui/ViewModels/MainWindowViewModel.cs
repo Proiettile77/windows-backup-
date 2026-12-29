@@ -9,11 +9,32 @@ using WinShift.Gui.Services;
 
 namespace WinShift.Gui.ViewModels;
 
+public sealed class ScanItemDisplayViewModel
+{
+    public ScanItemDisplayViewModel(string ecosystem, string title, string detail, string categoryLabel, string sizeLabel)
+    {
+        Ecosystem = ecosystem;
+        Title = title;
+        Detail = detail;
+        CategoryLabel = categoryLabel;
+        SizeLabel = sizeLabel;
+    }
+
+    public string Ecosystem { get; }
+    public string Title { get; }
+    public string Detail { get; }
+    public string CategoryLabel { get; }
+    public string SizeLabel { get; }
+}
+
 public sealed partial class ResaleAppItemViewModel : ObservableObject
 {
     private readonly Action<ResaleAppItemViewModel, string, string> _onPolicyChanged;
     private string _selectedPolicy;
     private bool _suppressCallback;
+
+    [ObservableProperty]
+    private bool _isVisibleInFilter = true;
 
     public ResaleAppItemViewModel(
         DetectedApp app,
@@ -30,8 +51,8 @@ public sealed partial class ResaleAppItemViewModel : ObservableObject
     public string AppName => App.Name;
     public string SourceBadge => App.Source.ToString();
     public string DataBadge => App.ContainsDpapiSecrets
-        ? "machine-bound-dpapi"
-        : (App.ContainsPersonalData ? "personal-sensitive" : "portable");
+        ? "Legata al PC (DPAPI)"
+        : (App.ContainsPersonalData ? "Dati Personali" : "Portabile");
     public string RowAutomationId => $"Checklist.AppRow.{App.Id}";
     public string SelectorAutomationId => $"Checklist.PolicySelector.{App.Id}";
 
@@ -86,7 +107,7 @@ public sealed partial class ResaleAppItemViewModel : ObservableObject
 }
 
 /// <summary>
-/// Thin MVVM presentation ViewModel for WinShift's 3-mode dark desktop wizard.
+/// Thin MVVM presentation ViewModel for WinShift's user-friendly dark desktop wizard.
 /// Contains zero business, cryptographic, filesystem, or registry logic — delegates exclusively to <see cref="WinShiftEngine"/>.
 /// </summary>
 public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
@@ -106,17 +127,44 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         RefreshPrivilegeIndicator();
         UpdateStepIndicator();
+        AppendLog("WinShift avviato in modalità sicura (sola lettura / dry-run di default).");
     }
 
-    // Wizard navigation
+    // Navigation: -1 = Dedicated Scan Screen, 0 = Snapshot & Revert, 1 = Personal Clone, 2 = Resale Handover
     [ObservableProperty]
-    private int _selectedModeIndex; // 0 = SnapshotRevert, 1 = PersonalClone, 2 = ResaleHandover
+    private int _selectedModeIndex = -1;
 
     [ObservableProperty]
     private int _currentStepNumber = 1;
 
     [ObservableProperty]
-    private string _stepIndicatorText = "Mode 1: Full Snapshot & Revert — Step 1 of 3";
+    private string _stepIndicatorText = "Scansione PC — Panoramica";
+
+    // Collapsible overlays: Integrated Tutorial & Technical Log Drawer
+    [ObservableProperty]
+    private bool _isTutorialVisible;
+
+    [ObservableProperty]
+    private bool _isLogPanelVisible;
+
+    public bool IsScanScreenVisible => SelectedModeIndex == -1;
+    public bool IsSnapshotRevertVisible => SelectedModeIndex == 0;
+    public bool IsPersonalCloneVisible => SelectedModeIndex == 1;
+    public bool IsResaleHandoverVisible => SelectedModeIndex == 2;
+
+    public string TutorialButtonText => IsTutorialVisible ? "Chiudi Guida" : "? Guida & Tutorial";
+    public string LogButtonText => IsLogPanelVisible ? "Nascondi Log" : $"Log Tecnico ({ActivityLog.Count})";
+
+    partial void OnSelectedModeIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsScanScreenVisible));
+        OnPropertyChanged(nameof(IsSnapshotRevertVisible));
+        OnPropertyChanged(nameof(IsPersonalCloneVisible));
+        OnPropertyChanged(nameof(IsResaleHandoverVisible));
+    }
+
+    partial void OnIsTutorialVisibleChanged(bool value) => OnPropertyChanged(nameof(TutorialButtonText));
+    partial void OnIsLogPanelVisibleChanged(bool value) => OnPropertyChanged(nameof(LogButtonText));
 
     // UAC indicator
     [ObservableProperty]
@@ -126,22 +174,57 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private string _privilegeBadgeText = "Standard User (asInvoker)";
 
     [ObservableProperty]
-    private string _elevationBannerText = "Scan, Verify, and Dry-Run run as Standard User (asInvoker). UAC elevation is requested only when applying system mutations.";
+    private string _elevationBannerText = "Scansione, verifica e simulazioni (Dry-Run) girano senza privilegi Amministratore. L'elevazione UAC serve solo per applicare modifiche di sistema.";
 
-    // Scan state
+    // Scan screen state
     [ObservableProperty]
-    private string _scanStatusText = "Ready to scan workstation.";
+    private bool _hasScanned;
+
+    [ObservableProperty]
+    private string _scanStatusText = "Premi 'Scansiona PC' per analizzare app, impostazioni e dati in sola lettura (nessuna modifica al PC).";
+
+    [ObservableProperty]
+    private string _scanMachineSummaryText = "Nessuna scansione eseguita";
 
     [ObservableProperty]
     private string _portableCountText = "0";
 
     [ObservableProperty]
+    private string _portableSizeText = "0 B";
+
+    [ObservableProperty]
     private string _dpapiCountText = "0";
+
+    [ObservableProperty]
+    private string _dpapiSizeText = "0 B";
 
     [ObservableProperty]
     private string _personalCountText = "0";
 
+    [ObservableProperty]
+    private string _personalSizeText = "0 B";
+
+    [ObservableProperty]
+    private int _scanCategoryTabIndex; // 0 = All, 1 = Portable, 2 = DPAPI, 3 = Personal
+
+    public bool IsScanTabAll => ScanCategoryTabIndex == 0;
+    public bool IsScanTabPortable => ScanCategoryTabIndex == 1;
+    public bool IsScanTabDpapi => ScanCategoryTabIndex == 2;
+    public bool IsScanTabPersonal => ScanCategoryTabIndex == 3;
+
+    partial void OnScanCategoryTabIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsScanTabAll));
+        OnPropertyChanged(nameof(IsScanTabPortable));
+        OnPropertyChanged(nameof(IsScanTabDpapi));
+        OnPropertyChanged(nameof(IsScanTabPersonal));
+        RefreshDisplayedScanItems();
+    }
+
+    public ObservableCollection<string> DetectedEcosystems { get; } = [];
     public ObservableCollection<string> DpapiNotices { get; } = [];
+    public ObservableCollection<ScanItemDisplayViewModel> DisplayedScanItems { get; } = [];
+    private readonly List<ScanItemDisplayViewModel> _allScanItems = [];
 
     // Backup state
     [ObservableProperty]
@@ -154,7 +237,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool _backupCreateTier2RestorePoint;
 
     [ObservableProperty]
-    private string _backupStatusText = "Dry-Run required before writing encrypted backup.";
+    private string _backupStatusText = "Esegui prima una simulazione (Dry-Run) per vedere cosa verrà salvato.";
 
     // Revert state
     [ObservableProperty]
@@ -167,7 +250,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private string _revertComponents = string.Empty;
 
     [ObservableProperty]
-    private string _revertStatusText = "Enter snapshot path and run Dry-Run preview first.";
+    private string _revertStatusText = "Inserisci la cartella di un backup verificato e avvia la simulazione.";
 
     // Migrate state
     [ObservableProperty]
@@ -177,7 +260,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private string _migratePassphrase = string.Empty;
 
     [ObservableProperty]
-    private string _migrateStatusText = "Plan migration to inspect portable items and DPAPI re-login guidance.";
+    private string _migrateStatusText = "Simula la migrazione per vedere cosa si trasferisce automaticamente e dove rifare il login.";
 
     public ObservableCollection<string> MigrateDpapiChecklist { get; } = [];
 
@@ -189,18 +272,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool _isSafetyGatePassed;
 
     [ObservableProperty]
-    private string _safetyGateStatusBadge = "BLOCKED (Not Verified)";
+    private string _safetyGateStatusBadge = "BLOCKED (Non verificato)";
 
     public ObservableCollection<string> SafetyGateViolations { get; } = [];
 
-    // 3-State App Checklist & KeepIntact Dialog
+    // 3-State App Checklist & Search & KeepIntact Dialog
     public ObservableCollection<ResaleAppItemViewModel> AppChecklist { get; } = [];
+
+    [ObservableProperty]
+    private string _appSearchQuery = string.Empty;
+
+    [ObservableProperty]
+    private string _appChecklistSummaryText = "Esegui la scansione per visualizzare le app installate.";
+
+    partial void OnAppSearchQueryChanged(string value) => ApplyAppFilter();
 
     [ObservableProperty]
     private bool _isKeepIntactDialogVisible;
 
     [ObservableProperty]
-    private string _keepIntactDialogMessage = "Confirm that this application contains no personal accounts, sessions, or sensitive data.";
+    private string _keepIntactDialogMessage = "Conferma che questa applicazione non contiene account personali, sessioni o dati sensibili.";
 
     [ObservableProperty]
     private bool _keepIntactDialogChecked;
@@ -228,11 +319,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool _resaleAckVss;
 
     [ObservableProperty]
-    private string _resaleStatusText = "Verify external backup Safety Gate before planning Resale Handover.";
+    private string _resaleStatusText = "Passo 1: verifica il backup esterno nel Safety Gate per sbloccare la preparazione vendita.";
 
-    // Diff & Confirmation Token panel
+    // Diff & Confirmation Token panel (clean summary in main view; verbose operations in Technical Log)
     [ObservableProperty]
-    private string _activePlanModeLabel = "None";
+    private string _activePlanModeLabel = "Nessuna simulazione attiva";
+
+    [ObservableProperty]
+    private string _planSummaryText = "Avvia una simulazione (Dry-Run) in una delle modalità per ottenere il riepilogo e il codice di conferma.";
 
     [ObservableProperty]
     private string _estimatedBytesText = "0 B";
@@ -243,12 +337,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _enteredConfirmationToken = string.Empty;
 
+    [ObservableProperty]
+    private string _tokenCopyButtonText = "Copia Token";
+
+    public bool HasConfirmationToken => !string.IsNullOrWhiteSpace(ComputedConfirmationToken);
+    public bool HasPlanWarnings => PlanWarnings.Count > 0;
+
     public ObservableCollection<string> PlannedOperations { get; } = [];
     public ObservableCollection<string> PlanWarnings { get; } = [];
+    public ObservableCollection<string> ActivityLog { get; } = [];
 
     // Privacy Audit Viewer
     [ObservableProperty]
-    private string _auditVerdictBadge = "Not Run";
+    private string _auditVerdictBadge = "Non eseguito";
+
+    [ObservableProperty]
+    private string _auditSummaryText = "Esegui la Verifica Privacy per controllare che non ci siano tracce personali residue.";
 
     [ObservableProperty]
     private string _auditReportDigest = string.Empty;
@@ -270,9 +374,21 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool CanApplyMigrate => IsConfirmationTokenMatched;
     public bool CanApplyResale => IsSafetyGatePassed && IsConfirmationTokenMatched;
 
-    partial void OnComputedConfirmationTokenChanged(string value) => NotifyApplyButtonsChanged();
+    partial void OnComputedConfirmationTokenChanged(string value)
+    {
+        TokenCopyButtonText = "Copia Token";
+        OnPropertyChanged(nameof(HasConfirmationToken));
+        NotifyApplyButtonsChanged();
+    }
+
     partial void OnEnteredConfirmationTokenChanged(string value) => NotifyApplyButtonsChanged();
     partial void OnIsSafetyGatePassedChanged(bool value) => NotifyApplyButtonsChanged();
+
+    public void MarkTokenCopied()
+    {
+        TokenCopyButtonText = "Copiato!";
+        AppendLog("Confirmation Token copiato negli appunti.");
+    }
 
     private void NotifyApplyButtonsChanged()
     {
@@ -281,6 +397,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanApplyRevert));
         OnPropertyChanged(nameof(CanApplyMigrate));
         OnPropertyChanged(nameof(CanApplyResale));
+    }
+
+    [RelayCommand]
+    private void ToggleTutorial() => IsTutorialVisible = !IsTutorialVisible;
+
+    [RelayCommand]
+    private void ToggleLogPanel() => IsLogPanelVisible = !IsLogPanelVisible;
+
+    [RelayCommand]
+    private void ClearLog()
+    {
+        ActivityLog.Clear();
+        OnPropertyChanged(nameof(LogButtonText));
+    }
+
+    [RelayCommand]
+    private void SelectScanScreen()
+    {
+        SelectedModeIndex = -1;
+        CurrentStepNumber = 1;
+        UpdateStepIndicator();
     }
 
     [RelayCommand]
@@ -308,6 +445,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void SelectScanCategory(string? tabIndex)
+    {
+        if (int.TryParse(tabIndex, NumberStyles.Integer, CultureInfo.InvariantCulture, out var idx))
+        {
+            ScanCategoryTabIndex = Math.Clamp(idx, 0, 3);
+        }
+    }
+
+    [RelayCommand]
     private void NextStep()
     {
         if (CurrentStepNumber < 3)
@@ -332,6 +478,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         _uacElevator.TryRelaunchElevated(out var msg);
         ElevationBannerText = msg;
+        AppendLog($"UAC: {msg}");
         RefreshPrivilegeIndicator();
     }
 
@@ -340,29 +487,69 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         try
         {
-            ScanStatusText = "Scanning system and manifests...";
+            ScanStatusText = "Scansione in corso (sola lettura)...";
+            AppendLog("Avvio scansione di sistema read-only...");
             var result = await _engine.ScannerService.ScanAsync(new ScanRequest(manifestsDirectory: _manifestsDir));
 
+            HasScanned = true;
             PortableCountText = result.Summary.PortableCount.ToString(CultureInfo.InvariantCulture);
+            PortableSizeText = FormatBytes(result.Summary.PortableBytes);
             DpapiCountText = result.Summary.DpapiCount.ToString(CultureInfo.InvariantCulture);
+            DpapiSizeText = FormatBytes(result.Summary.DpapiBytes);
             PersonalCountText = result.Summary.PersonalCount.ToString(CultureInfo.InvariantCulture);
-            ScanStatusText = $"Detected {result.DetectedManifestIds.Count} ecosystem(s), {result.DetectedApps.Count} app(s) on {result.MachineName}.";
+            PersonalSizeText = FormatBytes(result.Summary.PersonalBytes);
+
+            ScanMachineSummaryText = $"{result.MachineName} ({result.CurrentUser}) — {result.DetectedApps.Count} app rilevate, {result.DetectedManifestIds.Count} ecosistemi";
+            ScanStatusText = $"Scansione completata: {result.DetectedApps.Count} app e {result.DetectedManifestIds.Count} ecosistemi rilevati.";
+
+            DetectedEcosystems.Clear();
+            foreach (var manifestId in result.DetectedManifestIds.OrderBy(static m => m, StringComparer.OrdinalIgnoreCase))
+            {
+                DetectedEcosystems.Add(manifestId);
+            }
 
             DpapiNotices.Clear();
             foreach (var notice in result.DpapiNotices)
             {
-                DpapiNotices.Add($"[{notice.ManifestId}] {notice.TargetPath}: {notice.RecommendedAction}");
+                DpapiNotices.Add($"{notice.ManifestId}: {notice.RecommendedAction}");
             }
+
+            _allScanItems.Clear();
+            foreach (var item in result.Items.Where(static i => i.Exists))
+            {
+                var catLabel = item.Classification switch
+                {
+                    DataClassification.Portable => "Portabile",
+                    DataClassification.Dpapi => "DPAPI",
+                    _ => "Personale"
+                };
+                var friendlyTitle = string.IsNullOrWhiteSpace(item.AppId)
+                    ? $"{item.ManifestId} — {item.RuleId}"
+                    : $"{item.AppId} ({item.RuleId})";
+                _allScanItems.Add(new ScanItemDisplayViewModel(
+                    item.ManifestId,
+                    friendlyTitle,
+                    item.TargetPath,
+                    catLabel,
+                    FormatBytes(item.EstimatedBytes)));
+            }
+
+            RefreshDisplayedScanItems();
 
             AppChecklist.Clear();
             foreach (var app in result.DetectedApps.OrderBy(static a => a.Id, StringComparer.OrdinalIgnoreCase))
             {
                 AppChecklist.Add(new ResaleAppItemViewModel(app, OnAppPolicyChanged));
             }
+
+            ApplyAppFilter();
+            AppendLog($"Scansione completata su {result.MachineName}: {result.DetectedApps.Count} app, Portable={result.Summary.PortableCount}, DPAPI={result.Summary.DpapiCount}, Personal={result.Summary.PersonalCount}.");
         }
         catch (Exception ex)
         {
-            ScanStatusText = $"Scan failed: {_engine.LogRedactor.Redact(ex.Message)}";
+            var redacted = _engine.LogRedactor.Redact(ex.Message);
+            ScanStatusText = "Scansione non riuscita. Apri 'Log Tecnico' per i dettagli.";
+            AppendLog($"[ERRORE Scan] {redacted}");
         }
     }
 
@@ -371,6 +558,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         try
         {
+            BackupStatusText = "Calcolo simulazione backup in corso...";
+            AppendLog($"Avvio simulazione Dry-Run Backup verso '{BackupOutputPath}'...");
             var req = new BackupRequest(
                 outputDirectory: BackupOutputPath,
                 mode: BackupKind.CombinedSnapshotAndClone,
@@ -378,12 +567,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 createTier2RestorePoint: BackupCreateTier2RestorePoint);
 
             var plan = await _engine.BackupService.PlanBackupAsync(req);
-            PopulateDiffPanel(plan);
-            BackupStatusText = $"Dry-Run ready ({plan.Operations.Count} operations). Enter confirmation token to enable Apply.";
+            PopulateDiffPanel(plan, "Backup Cifrato");
+            BackupStatusText = $"Simulazione pronta: {plan.Operations.Count} elementi ({FormatBytes(plan.TotalEstimatedBytes)}). Copia il Confirmation Token qui sotto per abilitare 'Esegui Backup'.";
+            AppendLog($"Dry-Run Backup pronto: {plan.Operations.Count} operazioni, {plan.TotalEstimatedBytes:N0} B.");
         }
         catch (Exception ex)
         {
-            BackupStatusText = $"Backup dry-run error: {_engine.LogRedactor.Redact(ex.Message)}";
+            var redacted = _engine.LogRedactor.Redact(ex.Message);
+            BackupStatusText = "Errore nella simulazione backup. Apri 'Log Tecnico' per i dettagli.";
+            AppendLog($"[ERRORE DryRunBackup] {redacted}");
         }
     }
 
@@ -393,6 +585,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var passBytes = Encoding.UTF8.GetBytes(BackupPassphrase ?? string.Empty);
         try
         {
+            BackupStatusText = "Creazione backup cifrato in corso...";
             var req = new BackupRequest(
                 outputDirectory: BackupOutputPath,
                 mode: BackupKind.CombinedSnapshotAndClone,
@@ -401,12 +594,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
             var res = await _engine.BackupService.ExecuteBackupAsync(req, passBytes, EnteredConfirmationToken, dryRun: false);
             BackupStatusText = res.Succeeded
-                ? $"Backup succeeded: {res.BundleFilePath}"
-                : $"Backup blocked ({res.ExitCode}): {res.ErrorMessage}";
+                ? $"Backup completato con successo in '{res.OutputDirectory}'."
+                : $"Backup bloccato: {res.ErrorMessage}";
+            AppendLog(res.Succeeded
+                ? $"Backup creato: {res.BundleFilePath}"
+                : $"Backup bloccato ({res.ExitCode}): {res.ErrorMessage}");
         }
         catch (Exception ex)
         {
-            BackupStatusText = $"Backup failed: {_engine.LogRedactor.Redact(ex.Message)}";
+            var redacted = _engine.LogRedactor.Redact(ex.Message);
+            BackupStatusText = "Backup non riuscito. Apri 'Log Tecnico' per i dettagli.";
+            AppendLog($"[ERRORE ApplyBackup] {redacted}");
         }
         finally
         {
@@ -420,15 +618,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var passBytes = Encoding.UTF8.GetBytes(RevertPassphrase ?? string.Empty);
         try
         {
+            RevertStatusText = "Simulazione ripristino in corso...";
             var comps = ParseCsv(RevertComponents);
             var req = new RevertRequest(RevertSourcePath, new RevertSelection(restoreAll: true, manifestIds: comps));
             var plan = await _engine.RevertPlanner.PlanRevertAsync(req, passBytes);
-            PopulateDiffPanel(plan.Plan);
-            RevertStatusText = $"Revert Dry-Run ready ({plan.TargetComponents.Count} component(s)).";
+            PopulateDiffPanel(plan.Plan, "Ripristino Snapshot");
+            RevertStatusText = $"Simulazione pronta ({plan.TargetComponents.Count} componenti). Inserisci il Confirmation Token per confermare.";
+            AppendLog($"Dry-Run Revert pronto: {plan.TargetComponents.Count} componenti, {plan.Plan.Operations.Count} operazioni.");
         }
         catch (Exception ex)
         {
-            RevertStatusText = $"Revert dry-run error: {_engine.LogRedactor.Redact(ex.Message)}";
+            var redacted = _engine.LogRedactor.Redact(ex.Message);
+            RevertStatusText = "Errore nella simulazione ripristino. Apri 'Log Tecnico' per i dettagli.";
+            AppendLog($"[ERRORE DryRunRevert] {redacted}");
         }
         finally
         {
@@ -442,16 +644,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var passBytes = Encoding.UTF8.GetBytes(RevertPassphrase ?? string.Empty);
         try
         {
+            RevertStatusText = "Ripristino in corso...";
             var comps = ParseCsv(RevertComponents);
             var req = new RevertRequest(RevertSourcePath, new RevertSelection(restoreAll: true, manifestIds: comps));
             var res = await _engine.RevertExecutor.ApplyRevertAsync(req, passBytes, EnteredConfirmationToken, dryRun: false);
             RevertStatusText = res.Succeeded
-                ? $"Revert completed: {res.FilesRestoredCount} files, {res.RegistryKeysRestoredCount} registry keys restored."
-                : $"Revert blocked ({res.ExitCode}): {res.ErrorMessage}";
+                ? $"Ripristino completato: {res.FilesRestoredCount} file e {res.RegistryKeysRestoredCount} chiavi di registro ripristinate."
+                : $"Ripristino bloccato: {res.ErrorMessage}";
+            AppendLog(res.Succeeded
+                ? $"Revert completato: {res.FilesRestoredCount} file, {res.RegistryKeysRestoredCount} chiavi."
+                : $"Revert bloccato ({res.ExitCode}): {res.ErrorMessage}");
         }
         catch (Exception ex)
         {
-            RevertStatusText = $"Revert failed: {_engine.LogRedactor.Redact(ex.Message)}";
+            var redacted = _engine.LogRedactor.Redact(ex.Message);
+            RevertStatusText = "Ripristino non riuscito. Apri 'Log Tecnico' per i dettagli.";
+            AppendLog($"[ERRORE ApplyRevert] {redacted}");
         }
         finally
         {
@@ -465,21 +673,25 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var passBytes = Encoding.UTF8.GetBytes(MigratePassphrase ?? string.Empty);
         try
         {
+            MigrateStatusText = "Analisi bundle di migrazione in corso...";
             var req = new MigrationRequest(MigrateSourcePath, manifestsDirectory: _manifestsDir);
             var plan = await _engine.MigrationPlanner.PlanMigrationAsync(req, passBytes);
-            PopulateDiffPanel(plan.Plan);
+            PopulateDiffPanel(plan.Plan, "Migrazione su Nuovo PC");
 
             MigrateDpapiChecklist.Clear();
             foreach (var item in plan.DpapiExclusions)
             {
-                MigrateDpapiChecklist.Add($"[{item.ManifestId}] {item.TargetPath} -> {item.RecommendedAction}");
+                MigrateDpapiChecklist.Add($"{item.ManifestId}: {item.RecommendedAction}");
             }
 
-            MigrateStatusText = $"Migration plan ready: {plan.PortableItemsToRestore.Count} portable, {plan.PersonalItemsToRestore.Count} personal, {plan.DpapiExclusions.Count} DPAPI skipped with guidance.";
+            MigrateStatusText = $"Piano pronto: {plan.PortableItemsToRestore.Count} portabili, {plan.PersonalItemsToRestore.Count} personali, {plan.DpapiExclusions.Count} elementi DPAPI con guida re-login.";
+            AppendLog($"Plan Migrate pronto: portable={plan.PortableItemsToRestore.Count}, personal={plan.PersonalItemsToRestore.Count}, dpapi={plan.DpapiExclusions.Count}.");
         }
         catch (Exception ex)
         {
-            MigrateStatusText = $"Migration plan error: {_engine.LogRedactor.Redact(ex.Message)}";
+            var redacted = _engine.LogRedactor.Redact(ex.Message);
+            MigrateStatusText = "Errore nel piano di migrazione. Apri 'Log Tecnico' per i dettagli.";
+            AppendLog($"[ERRORE PlanMigrate] {redacted}");
         }
         finally
         {
@@ -493,15 +705,21 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var passBytes = Encoding.UTF8.GetBytes(MigratePassphrase ?? string.Empty);
         try
         {
+            MigrateStatusText = "Migrazione in corso...";
             var req = new MigrationRequest(MigrateSourcePath, manifestsDirectory: _manifestsDir);
             var res = await _engine.MigrationExecutor.ApplyMigrationAsync(req, passBytes, EnteredConfirmationToken, dryRun: false);
             MigrateStatusText = res.Succeeded
-                ? $"Migration succeeded: {res.FilesRestoredCount} files, {res.AppsInstalledCount} apps installed."
-                : $"Migration blocked ({res.ExitCode}): {res.ErrorMessage}";
+                ? $"Migrazione completata: {res.FilesRestoredCount} file ripristinati, {res.AppsInstalledCount} app installate."
+                : $"Migrazione bloccata: {res.ErrorMessage}";
+            AppendLog(res.Succeeded
+                ? $"Migrazione completata: {res.FilesRestoredCount} file, {res.AppsInstalledCount} app."
+                : $"Migrazione bloccata ({res.ExitCode}): {res.ErrorMessage}");
         }
         catch (Exception ex)
         {
-            MigrateStatusText = $"Migration failed: {_engine.LogRedactor.Redact(ex.Message)}";
+            var redacted = _engine.LogRedactor.Redact(ex.Message);
+            MigrateStatusText = "Migrazione non riuscita. Apri 'Log Tecnico' per i dettagli.";
+            AppendLog($"[ERRORE ApplyMigrate] {redacted}");
         }
         finally
         {
@@ -516,20 +734,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             var gate = await _engine.SafetyGate.EvaluateResaleGateAsync(SafetyGateBackupPath);
             IsSafetyGatePassed = gate.Passed;
-            SafetyGateStatusBadge = gate.Passed ? "PASSED (Verified External Backup)" : "BLOCKED (Safety Gate Failed)";
+            SafetyGateStatusBadge = gate.Passed ? "PASSED (Backup Esterno Verificato)" : "BLOCKED (Safety Gate Fallito)";
 
             SafetyGateViolations.Clear();
             foreach (var v in gate.Violations)
             {
-                SafetyGateViolations.Add($"[{v.Code}] {v.Message}");
+                SafetyGateViolations.Add(v.Message);
             }
+
+            ResaleStatusText = gate.Passed
+                ? "Safety Gate superato! Ora puoi configurare le app e premere 'Simula Vendita (Dry-Run)'."
+                : "Safety Gate bloccato: seleziona un backup completo verificato su disco esterno o NAS (non su C:).";
+            AppendLog($"Safety Gate su '{SafetyGateBackupPath}': {(gate.Passed ? "PASSED" : $"BLOCKED ({gate.Violations.Count} violazioni)")}.");
         }
         catch (Exception ex)
         {
+            var redacted = _engine.LogRedactor.Redact(ex.Message);
             IsSafetyGatePassed = false;
-            SafetyGateStatusBadge = "BLOCKED (Error)";
+            SafetyGateStatusBadge = "BLOCKED (Errore)";
             SafetyGateViolations.Clear();
-            SafetyGateViolations.Add(_engine.LogRedactor.Redact(ex.Message));
+            SafetyGateViolations.Add(redacted);
+            AppendLog($"[ERRORE SafetyGate] {redacted}");
         }
     }
 
@@ -538,25 +763,29 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         try
         {
+            ResaleStatusText = "Calcolo simulazione preparazione vendita...";
             var req = BuildResaleRequest();
             var plan = await _engine.ResalePlanner.PlanResaleAsync(req);
 
             IsSafetyGatePassed = plan.SafetyGate.Passed;
-            SafetyGateStatusBadge = plan.SafetyGate.Passed ? "PASSED (Verified External Backup)" : "BLOCKED (Safety Gate Failed)";
+            SafetyGateStatusBadge = plan.SafetyGate.Passed ? "PASSED (Backup Esterno Verificato)" : "BLOCKED (Safety Gate Fallito)";
             SafetyGateViolations.Clear();
             foreach (var v in plan.SafetyGate.Violations)
             {
-                SafetyGateViolations.Add($"[{v.Code}] {v.Message}");
+                SafetyGateViolations.Add(v.Message);
             }
 
-            PopulateDiffPanel(plan.Plan);
+            PopulateDiffPanel(plan.Plan, "Prepara PC per Vendita");
             ResaleStatusText = plan.SafetyGate.Passed
-                ? $"Resale Dry-Run ready for buyer '{plan.NewAdminUsername}'."
-                : "Resale BLOCKED by Hard Safety Gate.";
+                ? $"Simulazione pronta per il nuovo account '{plan.NewAdminUsername}'. Controlla il riepilogo e conferma col Token."
+                : "Operazione BLOCCATA dal Safety Gate: serve prima un backup esterno verificato.";
+            AppendLog($"Plan Resale: gate={(plan.SafetyGate.Passed ? "PASSED" : "BLOCKED")}, ops={plan.Plan.Operations.Count}.");
         }
         catch (Exception ex)
         {
-            ResaleStatusText = $"Resale plan error: {_engine.LogRedactor.Redact(ex.Message)}";
+            var redacted = _engine.LogRedactor.Redact(ex.Message);
+            ResaleStatusText = "Errore nella simulazione vendita. Apri 'Log Tecnico' per i dettagli.";
+            AppendLog($"[ERRORE PlanResale] {redacted}");
         }
     }
 
@@ -565,6 +794,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         try
         {
+            ResaleStatusText = "Preparazione PC per la vendita in corso...";
             var req = BuildResaleRequest();
             var res = await _engine.ResaleExecutor.ApplyResaleAsync(
                 req,
@@ -573,8 +803,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 dryRun: false);
 
             ResaleStatusText = res.Succeeded
-                ? $"Resale completed (Phase1={res.Phase1Completed}, Phase2={res.Phase2Completed}, Deferred={res.Phase2Deferred})."
-                : $"Resale blocked ({res.ExitCode}): {res.ErrorMessage}";
+                ? "Preparazione vendita completata! Controlla il verdetto della Verifica Privacy qui sotto prima di consegnare il PC."
+                : $"Operazione bloccata: {res.ErrorMessage}";
+            AppendLog(res.Succeeded
+                ? $"Resale completato (Phase1={res.Phase1Completed}, Phase2={res.Phase2Completed}, Deferred={res.Phase2Deferred})."
+                : $"Resale bloccato ({res.ExitCode}): {res.ErrorMessage}");
 
             if (res.AuditReport is not null)
             {
@@ -583,7 +816,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            ResaleStatusText = $"Resale failed: {_engine.LogRedactor.Redact(ex.Message)}";
+            var redacted = _engine.LogRedactor.Redact(ex.Message);
+            ResaleStatusText = "Preparazione vendita non riuscita. Apri 'Log Tecnico' per i dettagli.";
+            AppendLog($"[ERRORE ApplyResale] {redacted}");
         }
     }
 
@@ -593,6 +828,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (_pendingKeepIntactItem is not null && KeepIntactDialogChecked)
         {
             _pendingKeepIntactItem.ConfirmedNoPersonalData = true;
+            AppendLog($"Confermato 'KeepIntact' per '{_pendingKeepIntactItem.AppName}'.");
         }
 
         _pendingKeepIntactItem = null;
@@ -607,6 +843,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             _pendingKeepIntactItem.ConfirmedNoPersonalData = false;
             _pendingKeepIntactItem.ForcePolicyWithoutCallback(_pendingKeepIntactPreviousPolicy);
+            AppendLog($"Annullato 'KeepIntact' per '{_pendingKeepIntactItem.AppName}' (ripristinato {_pendingKeepIntactPreviousPolicy}).");
         }
 
         _pendingKeepIntactItem = null;
@@ -619,6 +856,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         try
         {
+            AuditVerdictBadge = "Verifica in corso...";
+            AppendLog("Avvio Post-Sanitize Privacy Audit (17 vettori forensi)...");
             var emails = ParseCsv(ResaleSellerEmails);
             var auditDir = ResaleExecutor.DefaultAuditOutputDirectory;
             var req = new AuditRequest(
@@ -631,12 +870,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             var report = await _engine.PrivacyAuditor.RunAuditAsync(req);
             var output = await _engine.AuditReportRenderer.WriteReportsAsync(report, auditDir);
             PopulateAuditPanel(report, output);
+            AppendLog($"Privacy Audit terminato: Verdict={report.Verdict}, Findings={report.Findings.Count}, Digest={report.ReportDigestSha256[..12]}...");
         }
         catch (Exception ex)
         {
-            AuditVerdictBadge = "Error";
+            var redacted = _engine.LogRedactor.Redact(ex.Message);
+            AuditVerdictBadge = "Errore";
+            AuditSummaryText = "Errore durante la Verifica Privacy. Apri 'Log Tecnico' per i dettagli.";
             AuditFindings.Clear();
-            AuditFindings.Add(_engine.LogRedactor.Redact(ex.Message));
+            AuditFindings.Add(redacted);
+            AppendLog($"[ERRORE Audit] {redacted}");
         }
     }
 
@@ -658,7 +901,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _pendingKeepIntactPreviousPolicy = previousPolicy;
         item.ConfirmedNoPersonalData = false;
         KeepIntactDialogChecked = false;
-        KeepIntactDialogMessage = $"'{item.AppName}' may contain personal accounts or session data. Confirm that it contains zero personal data before keeping it intact on Resale.";
+        KeepIntactDialogMessage = $"'{item.AppName}' potrebbe contenere account personali o sessioni salvate. Conferma esplicitamente che non contiene dati privati prima di mantenerla intatta.";
         IsKeepIntactDialogVisible = true;
     }
 
@@ -681,12 +924,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             auditOutputDirectory: ResaleExecutor.DefaultAuditOutputDirectory);
     }
 
-    private void PopulateDiffPanel(DryRunPlan plan)
+    private void PopulateDiffPanel(DryRunPlan plan, string friendlyModeLabel)
     {
-        ActivePlanModeLabel = plan.Mode.ToString();
-        EstimatedBytesText = $"{plan.TotalEstimatedBytes:N0} B";
+        ActivePlanModeLabel = friendlyModeLabel;
+        EstimatedBytesText = FormatBytes(plan.TotalEstimatedBytes);
         ComputedConfirmationToken = plan.ConfirmationToken;
         EnteredConfirmationToken = string.Empty;
+        PlanSummaryText = $"{friendlyModeLabel}: {plan.Operations.Count} operazioni pianificate ({FormatBytes(plan.TotalEstimatedBytes)}), {plan.Warnings.Count} avvisi. I dettagli completi sono disponibili in 'Log Tecnico'.";
 
         PlannedOperations.Clear();
         foreach (var op in plan.Operations)
@@ -699,11 +943,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             PlanWarnings.Add(w);
         }
+
+        OnPropertyChanged(nameof(HasPlanWarnings));
     }
 
     private void PopulateAuditPanel(AuditReport report, AuditReportOutput? output)
     {
         AuditVerdictBadge = report.Verdict.ToString();
+        AuditSummaryText = report.Findings.Count == 0
+            ? "Nessuna traccia personale rilevata! Il PC è pronto per la consegna."
+            : $"Rilevati {report.Findings.Count} elementi da verificare (esito: {report.Verdict}).";
         AuditReportDigest = report.ReportDigestSha256;
         AuditJsonPath = output?.JsonReportPath ?? string.Empty;
         AuditHtmlPath = output?.HtmlReportPath ?? string.Empty;
@@ -711,8 +960,64 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         AuditFindings.Clear();
         foreach (var f in report.Findings)
         {
-            AuditFindings.Add($"[{f.Severity}] {f.Category} @ {f.Location}: {f.RedactedEvidence}");
+            AuditFindings.Add($"[{f.Severity}] {f.Category}: {f.Location}");
         }
+    }
+
+    private void RefreshDisplayedScanItems()
+    {
+        DisplayedScanItems.Clear();
+        foreach (var item in _allScanItems)
+        {
+            var include = ScanCategoryTabIndex switch
+            {
+                1 => string.Equals(item.CategoryLabel, "Portabile", StringComparison.Ordinal),
+                2 => string.Equals(item.CategoryLabel, "DPAPI", StringComparison.Ordinal),
+                3 => string.Equals(item.CategoryLabel, "Personale", StringComparison.Ordinal),
+                _ => true
+            };
+
+            if (include)
+            {
+                DisplayedScanItems.Add(item);
+            }
+        }
+    }
+
+    private void ApplyAppFilter()
+    {
+        var query = AppSearchQuery?.Trim() ?? string.Empty;
+        var visibleCount = 0;
+        foreach (var app in AppChecklist)
+        {
+            var matches = string.IsNullOrEmpty(query)
+                || app.AppName.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || app.AppId.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || app.DataBadge.Contains(query, StringComparison.OrdinalIgnoreCase);
+            app.IsVisibleInFilter = matches;
+            if (matches)
+            {
+                visibleCount++;
+            }
+        }
+
+        AppChecklistSummaryText = AppChecklist.Count == 0
+            ? "Esegui 'Scansiona PC' per caricare le app installate."
+            : (string.IsNullOrEmpty(query)
+                ? $"{AppChecklist.Count} app rilevate. Scegli per ciascuna cosa fare in caso di vendita."
+                : $"Visualizzate {visibleCount} di {AppChecklist.Count} app per \"{query}\".");
+    }
+
+    private void AppendLog(string message)
+    {
+        var timestamp = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+        ActivityLog.Insert(0, $"[{timestamp}] {message}");
+        while (ActivityLog.Count > 200)
+        {
+            ActivityLog.RemoveAt(ActivityLog.Count - 1);
+        }
+
+        OnPropertyChanged(nameof(LogButtonText));
     }
 
     private void RefreshPrivilegeIndicator()
@@ -723,13 +1028,34 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void UpdateStepIndicator()
     {
-        var modeName = SelectedModeIndex switch
+        StepIndicatorText = SelectedModeIndex switch
         {
-            0 => "Mode 1: Full Snapshot & Revert",
-            1 => "Mode 2: Exact Personal Clone",
-            _ => "Mode 3: Resale / Sanitized Handover"
+            -1 => "Scansione PC — Panoramica & Classificazione Dati",
+            0 => $"Modalità 1: Backup Totale & Ripristino — Passo {CurrentStepNumber} di 3",
+            1 => $"Modalità 2: Clona su Nuovo PC — Passo {CurrentStepNumber} di 3",
+            _ => $"Modalità 3: Prepara PC per Vendita — Passo {CurrentStepNumber} di 3"
         };
-        StepIndicatorText = $"{modeName} — Step {CurrentStepNumber} of 3";
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        if (bytes <= 0)
+        {
+            return "0 B";
+        }
+
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double value = bytes;
+        var unitIndex = 0;
+        while (value >= 1024.0 && unitIndex < units.Length - 1)
+        {
+            value /= 1024.0;
+            unitIndex++;
+        }
+
+        return unitIndex == 0
+            ? $"{bytes:N0} B"
+            : $"{value:0.##} {units[unitIndex]}";
     }
 
     private static IReadOnlyList<string> ParseCsv(string? input)

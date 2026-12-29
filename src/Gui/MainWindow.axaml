@@ -4,32 +4,45 @@
         x:Class="WinShift.Gui.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="WinShift"
-        Width="1180"
-        Height="820"
-        Background="#0F1419"
+        Width="1200"
+        Height="840"
+        MinWidth="960"
+        MinHeight="680"
+        Background="#0D1117"
         Foreground="#E6EDF3">
   <ScrollViewer>
     <StackPanel AutomationProperties.AutomationId="Wizard.Root" Margin="20" Spacing="14">
 
-      <!-- Header & UAC Privilege Bar -->
-      <Border Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="16">
+      <!-- Header: Titolo, Guida Integrata, Log Tecnico e Stato UAC -->
+      <Border Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="10" Padding="16">
         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
           <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4">
-            <TextBlock Text="WinShift" FontSize="24" FontWeight="SemiBold" Foreground="#F0F6FC" />
+            <TextBlock Text="WinShift" FontSize="24" FontWeight="Bold" Foreground="#F0F6FC" />
             <TextBlock AutomationProperties.AutomationId="Wizard.StepIndicator"
                        Text="{Binding StepIndicatorText}"
                        Foreground="#8B949E" FontSize="13" />
           </StackPanel>
-          <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-            <Border Background="#1F2937" CornerRadius="12" Padding="10,4">
+
+          <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button AutomationProperties.AutomationId="Help.TutorialButton"
+                    Content="{Binding TutorialButtonText}"
+                    Command="{Binding ToggleTutorialCommand}"
+                    ToolTip.Tip="Apri la guida integrata che spiega tutte le modalità e i pulsanti" />
+            <Button AutomationProperties.AutomationId="Log.ToggleButton"
+                    Content="{Binding LogButtonText}"
+                    Command="{Binding ToggleLogPanelCommand}"
+                    ToolTip.Tip="Mostra o nascondi i log tecnici e l'elenco completo delle operazioni" />
+            <Border Background="#1F2937" CornerRadius="12" Padding="10,5" VerticalAlignment="Center">
               <TextBlock AutomationProperties.AutomationId="Uac.PrivilegeBadge"
                          Text="{Binding PrivilegeBadgeText}"
                          FontSize="12" Foreground="#79C0FF" />
             </Border>
             <Button AutomationProperties.AutomationId="Uac.ElevateButton"
-                    Content="Elevate (UAC)"
-                    Command="{Binding RequestElevationCommand}" />
+                    Content="Eleva (UAC)"
+                    Command="{Binding RequestElevationCommand}"
+                    ToolTip.Tip="Riavvia WinShift come Amministratore solo quando devi applicare modifiche di sistema" />
           </StackPanel>
+
           <Border Grid.Row="1" Grid.ColumnSpan="2"
                   AutomationProperties.AutomationId="Uac.ElevationBanner"
                   Background="#1C2128" CornerRadius="6" Padding="10,6" Margin="0,10,0,0">
@@ -38,253 +51,537 @@
         </Grid>
       </Border>
 
-      <!-- 3-Mode Wizard Selector & Step Navigation -->
-      <Border Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="12">
+      <!-- Tutorial Integrato (collassabile con '? Guida & Tutorial') -->
+      <Border AutomationProperties.AutomationId="Help.TutorialPanel"
+              IsVisible="{Binding IsTutorialVisible}"
+              Background="#132030" BorderBrush="#388BFD" BorderThickness="1" CornerRadius="10" Padding="16">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Text="Guida Rapida &amp; Tutorial — Come funziona WinShift" FontSize="17" FontWeight="Bold" Foreground="#79C0FF" />
+            <Button Grid.Column="1" Content="Chiudi" Command="{Binding ToggleTutorialCommand}" />
+          </Grid>
+
+          <TextBlock Text="WinShift ti protegge da errori accidentali: finché non inserisci il Confirmation Token, nessun pulsante modifica il tuo PC."
+                     Foreground="#C9D1D9" FontSize="13" TextWrapping="Wrap" />
+
+          <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+            <Border Grid.Column="0" Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="12">
+              <StackPanel Spacing="6">
+                <TextBlock Text="1. Backup &amp; Ripristino" FontWeight="SemiBold" Foreground="#7EE787" />
+                <TextBlock Text="Salva un archivio cifrato (AES-256) con Windhawk, tweaks Windows, Antigravity e lista app su disco esterno, così puoi tornare indietro in qualsiasi momento."
+                           FontSize="12" Foreground="#8B949E" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="12">
+              <StackPanel Spacing="6">
+                <TextBlock Text="2. Clona su Nuovo PC" FontWeight="SemiBold" Foreground="#79C0FF" />
+                <TextBlock Text="Ricostruisce sul nuovo PC tutte le impostazioni portabili, app e profilo Antigravity, indicandoti chiaramente dove rifare il login (cookie/password DPAPI)."
+                           FontSize="12" Foreground="#8B949E" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="12">
+              <StackPanel Spacing="6">
+                <TextBlock Text="3. Prepara per Vendita" FontWeight="SemiBold" Foreground="#F2CC60" />
+                <TextBlock Text="Mantiene Windows ottimizzato, Windhawk e le app scelte, ma cancella account, cronologie, Antigravity e dati personali, creando un utente pulito per l'acquirente."
+                           FontSize="12" Foreground="#8B949E" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <Border Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="12">
+            <StackPanel Spacing="5">
+              <TextBlock Text="Spiegazione dei pulsanti principali:" FontWeight="SemiBold" Foreground="#F0F6FC" FontSize="13" />
+              <TextBlock Text="• Scansiona PC (Sola Lettura): analizza il PC senza modificare nulla e classifica i dati in Portabili, DPAPI (legati al PC) e Personali." FontSize="12" Foreground="#C9D1D9" TextWrapping="Wrap" />
+              <TextBlock Text="• Simula (Dry-Run): calcola cosa verrebbe fatto e genera il Confirmation Token, senza scrivere né cancellare alcun file." FontSize="12" Foreground="#C9D1D9" TextWrapping="Wrap" />
+              <TextBlock Text="• Confirmation Token + Copia Token: codice di sicurezza anti-errore; finché non lo incolli, i pulsanti 'Esegui / Applica' restano bloccati." FontSize="12" Foreground="#C9D1D9" TextWrapping="Wrap" />
+              <TextBlock Text="• Verifica Safety Gate: nella vendita verifica che tu abbia già un backup verificato su disco esterno/NAS (mai su C:)." FontSize="12" Foreground="#C9D1D9" TextWrapping="Wrap" />
+              <TextBlock Text="• Log Tecnico: apre i dettagli tecnici e l'elenco grezzo delle operazioni solo se vuoi controllarli." FontSize="12" Foreground="#C9D1D9" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!-- Barra di Navigazione Principale (4 Schermate Pulite) -->
+      <Border Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="10" Padding="12">
         <Grid ColumnDefinitions="*,Auto">
-          <StackPanel Grid.Column="0" AutomationProperties.AutomationId="Wizard.ModeSelector" Orientation="Horizontal" Spacing="10">
+          <StackPanel Grid.Column="0" AutomationProperties.AutomationId="Wizard.ModeSelector" Orientation="Horizontal" Spacing="8">
+            <Button AutomationProperties.AutomationId="Wizard.Mode.ScanScreen"
+                    Content="Scansione PC"
+                    Command="{Binding SelectScanScreenCommand}"
+                    ToolTip.Tip="Apri la schermata visuale di panoramica e scansione del PC" />
             <Button AutomationProperties.AutomationId="Wizard.Mode.SnapshotRevert"
-                    Content="1. Full Snapshot &amp; Revert"
-                    Command="{Binding SelectSnapshotRevertModeCommand}" />
+                    Content="1. Backup &amp; Ripristino"
+                    Command="{Binding SelectSnapshotRevertModeCommand}"
+                    ToolTip.Tip="Crea un backup cifrato completo o ripristina uno snapshot precedente" />
             <Button AutomationProperties.AutomationId="Wizard.Mode.PersonalClone"
-                    Content="2. Exact Personal Clone"
-                    Command="{Binding SelectPersonalCloneModeCommand}" />
+                    Content="2. Clona su Nuovo PC"
+                    Command="{Binding SelectPersonalCloneModeCommand}"
+                    ToolTip.Tip="Trasferisci il tuo ambiente su un nuovo PC gestendo correttamente Windows DPAPI" />
             <Button AutomationProperties.AutomationId="Wizard.Mode.ResaleHandover"
-                    Content="3. Resale / Sanitized Handover"
-                    Command="{Binding SelectResaleHandoverModeCommand}" />
+                    Content="3. Prepara per Vendita"
+                    Command="{Binding SelectResaleHandoverModeCommand}"
+                    ToolTip.Tip="Pulisci i dati personali mantenendo ottimizzazioni Windows, Windhawk e app scelte" />
           </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-            <Button AutomationProperties.AutomationId="Wizard.BackButton" Content="Back" Command="{Binding PreviousStepCommand}" />
-            <Button AutomationProperties.AutomationId="Wizard.NextButton" Content="Next" Command="{Binding NextStepCommand}" />
+            <Button AutomationProperties.AutomationId="Wizard.BackButton" Content="Indietro" Command="{Binding PreviousStepCommand}" />
+            <Button AutomationProperties.AutomationId="Wizard.NextButton" Content="Avanti" Command="{Binding NextStepCommand}" />
           </StackPanel>
         </Grid>
       </Border>
 
-      <!-- Discovery & 3-Way DPAPI Classification Scan -->
-      <Border Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="14">
-        <StackPanel Spacing="10">
-          <StackPanel Orientation="Horizontal" Spacing="12">
-            <Button AutomationProperties.AutomationId="Scan.RunButton"
-                    Content="Scan System (Read-Only)"
-                    Command="{Binding RunScanCommand}" />
-            <TextBlock AutomationProperties.AutomationId="Scan.StatusText"
-                       Text="{Binding ScanStatusText}"
-                       VerticalAlignment="Center" Foreground="#C9D1D9" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="18">
-            <Border Background="#12261E" CornerRadius="6" Padding="10,6">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock Text="Portable:" Foreground="#7EE787" />
-                <TextBlock AutomationProperties.AutomationId="Scan.Count.Portable" Text="{Binding PortableCountText}" FontWeight="Bold" Foreground="#7EE787" />
+      <!-- Barra Rapida Scansione (sempre accessibile, compatta e leggibile) -->
+      <Border Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="10" Padding="12">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+          <Button Grid.Column="0"
+                  AutomationProperties.AutomationId="Scan.RunButton"
+                  Content="Scansiona PC (Sola Lettura)"
+                  Command="{Binding RunScanCommand}"
+                  ToolTip.Tip="Analizza app, impostazioni, Windhawk e Antigravity senza modificare nulla sul PC" />
+          <TextBlock Grid.Column="1"
+                     AutomationProperties.AutomationId="Scan.StatusText"
+                     Text="{Binding ScanStatusText}"
+                     VerticalAlignment="Center" Foreground="#C9D1D9" TextWrapping="Wrap" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Border Background="#12261E" CornerRadius="6" Padding="8,4" ToolTip.Tip="Elementi portabili tra PC diversi">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Portabili:" FontSize="12" Foreground="#7EE787" />
+                <TextBlock AutomationProperties.AutomationId="Scan.Count.Portable" Text="{Binding PortableCountText}" FontSize="12" FontWeight="Bold" Foreground="#7EE787" />
               </StackPanel>
             </Border>
-            <Border Background="#2D2208" CornerRadius="6" Padding="10,6">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock Text="DPAPI (Machine-Bound):" Foreground="#F2CC60" />
-                <TextBlock AutomationProperties.AutomationId="Scan.Count.Dpapi" Text="{Binding DpapiCountText}" FontWeight="Bold" Foreground="#F2CC60" />
+            <Border Background="#2D2208" CornerRadius="6" Padding="8,4" ToolTip.Tip="Elementi cifrati da Windows DPAPI (re-login sul nuovo PC)">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="DPAPI:" FontSize="12" Foreground="#F2CC60" />
+                <TextBlock AutomationProperties.AutomationId="Scan.Count.Dpapi" Text="{Binding DpapiCountText}" FontSize="12" FontWeight="Bold" Foreground="#F2CC60" />
               </StackPanel>
             </Border>
-            <Border Background="#311618" CornerRadius="6" Padding="10,6">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock Text="Personal-Sensitive:" Foreground="#FF7B72" />
-                <TextBlock AutomationProperties.AutomationId="Scan.Count.Personal" Text="{Binding PersonalCountText}" FontWeight="Bold" Foreground="#FF7B72" />
+            <Border Background="#311618" CornerRadius="6" Padding="8,4" ToolTip.Tip="Dati personali (salvati nel backup cifrato, rimossi in vendita)">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Personali:" FontSize="12" Foreground="#FF7B72" />
+                <TextBlock AutomationProperties.AutomationId="Scan.Count.Personal" Text="{Binding PersonalCountText}" FontSize="12" FontWeight="Bold" Foreground="#FF7B72" />
               </StackPanel>
             </Border>
-          </StackPanel>
-          <ItemsControl AutomationProperties.AutomationId="Scan.DpapiNoticesList" ItemsSource="{Binding DpapiNotices}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
-                <TextBlock Text="{Binding}" FontSize="12" Foreground="#E3B341" TextWrapping="Wrap" Margin="0,2" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </Border>
-
-      <!-- Mode 1: Full Snapshot & Revert -->
-      <Border Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="14">
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
-          <StackPanel Grid.Column="0" Spacing="8">
-            <TextBlock Text="Mode 1A: Encrypted Full Snapshot" FontSize="15" FontWeight="SemiBold" />
-            <TextBox AutomationProperties.AutomationId="Backup.OutputPathInput" Text="{Binding BackupOutputPath}" Watermark="Output directory (e.g. E:\WinShift\Snapshot)" />
-            <TextBox AutomationProperties.AutomationId="Backup.PassphraseInput" Text="{Binding BackupPassphrase}" PasswordChar="●" Watermark="Passphrase (Argon2id + AES-256-GCM)" />
-            <CheckBox AutomationProperties.AutomationId="Backup.Tier2RestorePointToggle" Content="Create Tier 2 Windows System Restore Point" IsChecked="{Binding BackupCreateTier2RestorePoint}" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button AutomationProperties.AutomationId="Backup.DryRunButton" Content="Dry-Run Backup" Command="{Binding DryRunBackupCommand}" />
-              <Button AutomationProperties.AutomationId="Backup.ApplyButton" Content="Apply Backup" Command="{Binding ApplyBackupCommand}" IsEnabled="{Binding CanApplyBackup}" />
-            </StackPanel>
-            <TextBlock AutomationProperties.AutomationId="Backup.StatusText" Text="{Binding BackupStatusText}" FontSize="12" Foreground="#8B949E" TextWrapping="Wrap" />
-          </StackPanel>
-
-          <StackPanel Grid.Column="1" Spacing="8">
-            <TextBlock Text="Mode 1B: Selective / Bulk Snapshot Revert" FontSize="15" FontWeight="SemiBold" />
-            <TextBox AutomationProperties.AutomationId="Revert.SourcePathInput" Text="{Binding RevertSourcePath}" Watermark="Verified snapshot directory" />
-            <TextBox AutomationProperties.AutomationId="Revert.PassphraseInput" Text="{Binding RevertPassphrase}" PasswordChar="●" Watermark="Snapshot passphrase" />
-            <TextBox AutomationProperties.AutomationId="Revert.ComponentsInput" Text="{Binding RevertComponents}" Watermark="Optional components CSV (e.g. windhawk,antigravity)" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button AutomationProperties.AutomationId="Revert.DryRunButton" Content="Dry-Run Revert" Command="{Binding DryRunRevertCommand}" />
-              <Button AutomationProperties.AutomationId="Revert.ApplyButton" Content="Apply Revert" Command="{Binding ApplyRevertCommand}" IsEnabled="{Binding CanApplyRevert}" />
-            </StackPanel>
-            <TextBlock Text="{Binding RevertStatusText}" FontSize="12" Foreground="#8B949E" TextWrapping="Wrap" />
           </StackPanel>
         </Grid>
       </Border>
 
-      <!-- Mode 2: Exact Personal Clone Migration -->
-      <Border Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="14">
-        <StackPanel Spacing="8">
-          <TextBlock Text="Mode 2: Exact Personal Clone Cross-PC Migration" FontSize="15" FontWeight="SemiBold" />
-          <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-            <TextBox Grid.Column="0" AutomationProperties.AutomationId="Migrate.SourcePathInput" Text="{Binding MigrateSourcePath}" Watermark="Encrypted personal clone bundle directory" />
-            <TextBox Grid.Column="1" AutomationProperties.AutomationId="Migrate.PassphraseInput" Text="{Binding MigratePassphrase}" PasswordChar="●" Watermark="Clone passphrase" />
+      <!-- ===================================================================== -->
+      <!-- SCHERMATA DEDICATA: SCANSIONE PC & PANORAMICA                         -->
+      <!-- ===================================================================== -->
+      <Border AutomationProperties.AutomationId="Scan.DedicatedScreen"
+              IsVisible="{Binding IsScanScreenVisible}"
+              Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="10" Padding="18">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Spacing="3">
+              <TextBlock Text="Panoramica del tuo PC" FontSize="18" FontWeight="Bold" Foreground="#F0F6FC" />
+              <TextBlock Text="{Binding ScanMachineSummaryText}" FontSize="13" Foreground="#8B949E" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="Vai a Backup &amp; Ripristino →" Command="{Binding SelectSnapshotRevertModeCommand}" />
           </Grid>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button AutomationProperties.AutomationId="Migrate.PlanButton" Content="Plan Migration (Dry-Run)" Command="{Binding PlanMigrateCommand}" />
-            <Button AutomationProperties.AutomationId="Migrate.ApplyButton" Content="Apply Migration" Command="{Binding ApplyMigrateCommand}" IsEnabled="{Binding CanApplyMigrate}" />
+
+          <!-- 3 Schede KPI Visuali -->
+          <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+            <Border Grid.Column="0" Background="#0F241B" BorderBrush="#238636" BorderThickness="1" CornerRadius="8" Padding="14">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Portabili" FontSize="14" FontWeight="SemiBold" Foreground="#7EE787" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="{Binding PortableCountText}" FontSize="26" FontWeight="Bold" Foreground="#F0F6FC" />
+                  <TextBlock Text="{Binding PortableSizeText}" FontSize="14" Foreground="#7EE787" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+                </StackPanel>
+                <TextBlock Text="Si copiano direttamente anche su un PC diverso (Windhawk, tweaks, impostazioni, manifest app)."
+                           FontSize="12" Foreground="#9FB3A8" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1" Background="#281F09" BorderBrush="#9E6A03" BorderThickness="1" CornerRadius="8" Padding="14">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Legati al PC (Windows DPAPI)" FontSize="14" FontWeight="SemiBold" Foreground="#F2CC60" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="{Binding DpapiCountText}" FontSize="26" FontWeight="Bold" Foreground="#F0F6FC" />
+                  <TextBlock Text="{Binding DpapiSizeText}" FontSize="14" Foreground="#F2CC60" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+                </StackPanel>
+                <TextBlock Text="Cookie, password e token cifrati con la chiave di questo Windows: sul nuovo PC ti guideremo al re-login pulito."
+                           FontSize="12" Foreground="#C4B387" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Background="#2D1417" BorderBrush="#DA3633" BorderThickness="1" CornerRadius="8" Padding="14">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Dati Personali &amp; Sensibili" FontSize="14" FontWeight="SemiBold" Foreground="#FF7B72" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="{Binding PersonalCountText}" FontSize="26" FontWeight="Bold" Foreground="#F0F6FC" />
+                  <TextBlock Text="{Binding PersonalSizeText}" FontSize="14" Foreground="#FF7B72" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+                </StackPanel>
+                <TextBlock Text="Account, conversazioni Antigravity, chiavi SSH: protetti nel backup cifrato, eliminati in modalità Vendita."
+                           FontSize="12" Foreground="#CCA3A6" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <!-- Ecosistemi rilevati come pillole -->
+          <StackPanel Spacing="6">
+            <TextBlock Text="Ecosistemi rilevati sul PC:" FontSize="13" FontWeight="SemiBold" Foreground="#C9D1D9" />
+            <ItemsControl ItemsSource="{Binding DetectedEcosystems}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Border Background="#1F2937" BorderBrush="#388BFD" BorderThickness="1" CornerRadius="14" Padding="10,4" Margin="0,0,8,6">
+                    <TextBlock Text="{Binding}" FontSize="12" FontWeight="SemiBold" Foreground="#79C0FF" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
-          <TextBlock Text="{Binding MigrateStatusText}" FontSize="12" Foreground="#8B949E" TextWrapping="Wrap" />
-          <ItemsControl AutomationProperties.AutomationId="Migrate.DpapiChecklist" ItemsSource="{Binding MigrateDpapiChecklist}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
-                <TextBlock Text="{Binding}" FontSize="12" Foreground="#E3B341" TextWrapping="Wrap" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+
+          <!-- Filtro categoria + Elenco strutturato leggibile -->
+          <StackPanel Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Elementi trovati:" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
+              <Button Content="Tutti" Command="{Binding SelectScanCategoryCommand}" CommandParameter="0" />
+              <Button Content="Portabili" Command="{Binding SelectScanCategoryCommand}" CommandParameter="1" />
+              <Button Content="DPAPI" Command="{Binding SelectScanCategoryCommand}" CommandParameter="2" />
+              <Button Content="Personali" Command="{Binding SelectScanCategoryCommand}" CommandParameter="3" />
+            </StackPanel>
+
+            <Border Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="8" MaxHeight="260">
+              <ScrollViewer>
+                <ItemsControl ItemsSource="{Binding DisplayedScanItems}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ScanItemDisplayViewModel">
+                      <Border Background="#161B22" CornerRadius="6" Padding="10,6" Margin="0,2">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                          <StackPanel Grid.Column="0">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="#E6EDF3" />
+                            <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="#8B949E" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                          <Border Grid.Column="1" Background="#1F2937" CornerRadius="10" Padding="8,2" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding CategoryLabel}" FontSize="11" Foreground="#79C0FF" />
+                          </Border>
+                          <TextBlock Grid.Column="2" Text="{Binding SizeLabel}" FontSize="12" Foreground="#C9D1D9" VerticalAlignment="Center" MinWidth="70" TextAlignment="Right" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+          </StackPanel>
+
+          <!-- Avvisi DPAPI -->
+          <StackPanel Spacing="6">
+            <TextBlock Text="Note importanti per eventuale migrazione (DPAPI):" FontSize="13" FontWeight="SemiBold" Foreground="#F2CC60" />
+            <Border Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="10" MaxHeight="130">
+              <ScrollViewer>
+                <ItemsControl AutomationProperties.AutomationId="Scan.DpapiNoticesList" ItemsSource="{Binding DpapiNotices}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding}" FontSize="12" Foreground="#E3B341" TextWrapping="Wrap" Margin="0,2" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+          </StackPanel>
         </StackPanel>
       </Border>
 
-      <!-- Mode 3: Resale / Sanitized Handover (Safety Gate + 3-State Checklist + Options) -->
-      <Border Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="14">
-        <StackPanel Spacing="10">
-          <TextBlock Text="Mode 3: Resale / Sanitized Handover (Clean-Profile Inheritance)" FontSize="15" FontWeight="SemiBold" />
-
-          <!-- Hard Safety Gate -->
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-            <TextBox Grid.Column="0" AutomationProperties.AutomationId="SafetyGate.BackupPathInput" Text="{Binding SafetyGateBackupPath}" Watermark="External/non-C: verified backup path" />
-            <Button Grid.Column="1" AutomationProperties.AutomationId="SafetyGate.VerifyButton" Content="Verify Safety Gate" Command="{Binding VerifySafetyGateCommand}" />
-            <Border Grid.Column="2" Background="#1F2937" CornerRadius="6" Padding="10,6" VerticalAlignment="Center">
-              <TextBlock AutomationProperties.AutomationId="SafetyGate.StatusBadge" Text="{Binding SafetyGateStatusBadge}" FontWeight="Bold" Foreground="#F2CC60" />
-            </Border>
-          </Grid>
-          <ItemsControl AutomationProperties.AutomationId="SafetyGate.ViolationsList" ItemsSource="{Binding SafetyGateViolations}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
-                <TextBlock Text="{Binding}" FontSize="12" Foreground="#FF7B72" TextWrapping="Wrap" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-
-          <!-- 3-State Selective App Checklist -->
-          <TextBlock Text="Selective 3-State App Disposition (KeepClean / UninstallCompletely / KeepIntact)" FontSize="13" FontWeight="SemiBold" Foreground="#C9D1D9" />
-          <ItemsControl AutomationProperties.AutomationId="Checklist.AppList" ItemsSource="{Binding AppChecklist}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:ResaleAppItemViewModel">
-                <Border AutomationProperties.AutomationId="{Binding RowAutomationId}"
-                        Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,3">
-                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-                    <StackPanel Grid.Column="0">
-                      <TextBlock Text="{Binding AppName}" FontWeight="SemiBold" />
-                      <TextBlock Text="{Binding DataBadge}" FontSize="11" Foreground="#8B949E" />
-                    </StackPanel>
-                    <TextBlock Grid.Column="1" Text="{Binding SourceBadge}" VerticalAlignment="Center" FontSize="11" Foreground="#79C0FF" />
-                    <ComboBox Grid.Column="2"
-                              AutomationProperties.AutomationId="{Binding SelectorAutomationId}"
-                              ItemsSource="{Binding PolicyOptions}"
-                              SelectedItem="{Binding SelectedPolicy, Mode=TwoWay}"
-                              MinWidth="190" />
-                  </Grid>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-
-          <!-- KeepIntact Personal-Data Confirmation Overlay -->
-          <Border AutomationProperties.AutomationId="Checklist.KeepIntactDialog"
-                  IsVisible="{Binding IsKeepIntactDialogVisible}"
-                  Background="#2B1416" BorderBrush="#F85149" BorderThickness="1" CornerRadius="8" Padding="12">
-            <StackPanel Spacing="8">
-              <TextBlock Text="Personal Data Warning — KeepIntact Confirmation Required" FontWeight="Bold" Foreground="#FF7B72" />
-              <TextBlock Text="{Binding KeepIntactDialogMessage}" TextWrapping="Wrap" FontSize="12" />
-              <CheckBox AutomationProperties.AutomationId="Checklist.KeepIntactConfirmCheckBox"
-                        Content="I confirm this app holds no personal data"
-                        IsChecked="{Binding KeepIntactDialogChecked, Mode=TwoWay}" />
+      <!-- ===================================================================== -->
+      <!-- MODALITA 1: BACKUP TOTALE & RIPRISTINO                                -->
+      <!-- ===================================================================== -->
+      <Border IsVisible="{Binding IsSnapshotRevertVisible}"
+              Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="10" Padding="16">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="18">
+          <Border Grid.Column="0" Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="14">
+            <StackPanel Spacing="10">
+              <TextBlock Text="1A. Crea Backup Cifrato Completo" FontSize="16" FontWeight="Bold" Foreground="#7EE787" />
+              <TextBlock Text="Salva Windows tweaks, Windhawk, Antigravity e lista app in un archivio protetto AES-256-GCM su disco esterno o NAS."
+                         FontSize="12" Foreground="#8B949E" TextWrapping="Wrap" />
+              <TextBlock Text="Cartella di destinazione (usa disco esterno, es. E:\WinShift\Snapshot):" FontSize="12" Foreground="#C9D1D9" />
+              <TextBox AutomationProperties.AutomationId="Backup.OutputPathInput" Text="{Binding BackupOutputPath, Mode=TwoWay}" Watermark="Es. E:\WinShift\Snapshot" />
+              <TextBlock Text="Password di cifratura (non dimenticarla, non è recuperabile):" FontSize="12" Foreground="#C9D1D9" />
+              <TextBox AutomationProperties.AutomationId="Backup.PassphraseInput" Text="{Binding BackupPassphrase, Mode=TwoWay}" PasswordChar="●" Watermark="Inserisci una passphrase robusta" />
+              <CheckBox AutomationProperties.AutomationId="Backup.Tier2RestorePointToggle"
+                        Content="Crea anche un Punto di Ripristino Windows (richiede Admin)"
+                        IsChecked="{Binding BackupCreateTier2RestorePoint, Mode=TwoWay}" />
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button AutomationProperties.AutomationId="Checklist.KeepIntactConfirmButton"
-                        Content="Confirm KeepIntact"
-                        Command="{Binding ConfirmKeepIntactDialogCommand}"
-                        IsEnabled="{Binding KeepIntactDialogChecked}" />
-                <Button AutomationProperties.AutomationId="Checklist.KeepIntactCancelButton"
-                        Content="Cancel (Revert to KeepClean)"
-                        Command="{Binding CancelKeepIntactDialogCommand}" />
+                <Button AutomationProperties.AutomationId="Backup.DryRunButton"
+                        Content="Simula Backup (Dry-Run)"
+                        Command="{Binding DryRunBackupCommand}"
+                        ToolTip.Tip="Mostra cosa verrebbe salvato e genera il Confirmation Token senza scrivere nulla" />
+                <Button AutomationProperties.AutomationId="Backup.ApplyButton"
+                        Content="Esegui Backup"
+                        Command="{Binding ApplyBackupCommand}"
+                        IsEnabled="{Binding CanApplyBackup}"
+                        ToolTip.Tip="Si sblocca solo dopo la simulazione e l'inserimento del Confirmation Token" />
               </StackPanel>
+              <TextBlock AutomationProperties.AutomationId="Backup.StatusText" Text="{Binding BackupStatusText}" FontSize="12" Foreground="#79C0FF" TextWrapping="Wrap" />
             </StackPanel>
           </Border>
 
-          <!-- Resale Options -->
+          <Border Grid.Column="1" Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="14">
+            <StackPanel Spacing="10">
+              <TextBlock Text="1B. Ripristina uno Snapshot (Revert)" FontSize="16" FontWeight="Bold" Foreground="#79C0FF" />
+              <TextBlock Text="Riporta il PC allo stato salvato in precedenza (tutto oppure solo componenti specifici come Windhawk o Antigravity)."
+                         FontSize="12" Foreground="#8B949E" TextWrapping="Wrap" />
+              <TextBlock Text="Cartella del backup verificato:" FontSize="12" Foreground="#C9D1D9" />
+              <TextBox AutomationProperties.AutomationId="Revert.SourcePathInput" Text="{Binding RevertSourcePath, Mode=TwoWay}" Watermark="Es. E:\WinShift\Snapshot" />
+              <TextBlock Text="Password del backup:" FontSize="12" Foreground="#C9D1D9" />
+              <TextBox AutomationProperties.AutomationId="Revert.PassphraseInput" Text="{Binding RevertPassphrase, Mode=TwoWay}" PasswordChar="●" Watermark="Passphrase usata al backup" />
+              <TextBlock Text="Componenti specifici (opzionale, vuoto = tutto):" FontSize="12" Foreground="#C9D1D9" />
+              <TextBox AutomationProperties.AutomationId="Revert.ComponentsInput" Text="{Binding RevertComponents, Mode=TwoWay}" Watermark="Es. windhawk,antigravity" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button AutomationProperties.AutomationId="Revert.DryRunButton"
+                        Content="Simula Ripristino"
+                        Command="{Binding DryRunRevertCommand}" />
+                <Button AutomationProperties.AutomationId="Revert.ApplyButton"
+                        Content="Applica Ripristino"
+                        Command="{Binding ApplyRevertCommand}"
+                        IsEnabled="{Binding CanApplyRevert}" />
+              </StackPanel>
+              <TextBlock Text="{Binding RevertStatusText}" FontSize="12" Foreground="#79C0FF" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+
+      <!-- ===================================================================== -->
+      <!-- MODALITA 2: CLONA SU NUOVO PC                                         -->
+      <!-- ===================================================================== -->
+      <Border IsVisible="{Binding IsPersonalCloneVisible}"
+              Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="10" Padding="16">
+        <StackPanel Spacing="10">
+          <TextBlock Text="2. Clona il tuo ambiente su un Nuovo PC" FontSize="16" FontWeight="Bold" Foreground="#79C0FF" />
+          <TextBlock Text="Ricostruisce sul nuovo PC ottimizzazioni Windows, Windhawk, app, progetti e tutto il profilo Antigravity, separando onestamente i segreti legati alla vecchia macchina (DPAPI)."
+                     FontSize="12" Foreground="#8B949E" TextWrapping="Wrap" />
           <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-            <TextBox Grid.Column="0" AutomationProperties.AutomationId="Resale.NewAdminInput" Text="{Binding ResaleNewAdmin}" Watermark="New buyer local admin (default: Owner)" />
-            <TextBox Grid.Column="1" AutomationProperties.AutomationId="Resale.SellerEmailInput" Text="{Binding ResaleSellerEmails}" Watermark="Seller emails (comma-separated) for Privacy Audit" />
+            <StackPanel Grid.Column="0" Spacing="4">
+              <TextBlock Text="Cartella del bundle su disco esterno:" FontSize="12" Foreground="#C9D1D9" />
+              <TextBox AutomationProperties.AutomationId="Migrate.SourcePathInput" Text="{Binding MigrateSourcePath, Mode=TwoWay}" Watermark="Es. E:\WinShift\PersonalClone" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="4">
+              <TextBlock Text="Password del bundle:" FontSize="12" Foreground="#C9D1D9" />
+              <TextBox AutomationProperties.AutomationId="Migrate.PassphraseInput" Text="{Binding MigratePassphrase, Mode=TwoWay}" PasswordChar="●" Watermark="Passphrase di decifratura" />
+            </StackPanel>
           </Grid>
-          <WrapPanel Orientation="Horizontal">
-            <CheckBox AutomationProperties.AutomationId="Resale.SsdTrimToggle" Content="Run SSD TRIM" IsChecked="{Binding ResaleEnableSsdTrim}" Margin="0,0,14,0" />
-            <CheckBox AutomationProperties.AutomationId="Resale.CipherWToggle" Content="Opt-in cipher /w free-space wipe" IsChecked="{Binding ResaleEnableCipherW}" Margin="0,0,14,0" />
-            <CheckBox AutomationProperties.AutomationId="Resale.CipherWAckCheckBox" Content="Acknowledge SSD wear risk" IsChecked="{Binding ResaleAckCipherW}" Margin="0,0,14,0" />
-            <CheckBox AutomationProperties.AutomationId="Resale.PurgeVssToggle" Content="Opt-in purge local VSS shadows on C:" IsChecked="{Binding ResalePurgeVss}" Margin="0,0,14,0" />
-            <CheckBox AutomationProperties.AutomationId="Resale.PurgeVssAckCheckBox" Content="Acknowledge local VSS purge" IsChecked="{Binding ResaleAckVss}" />
-          </WrapPanel>
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button AutomationProperties.AutomationId="Resale.PlanButton" Content="Plan Resale (Dry-Run)" Command="{Binding PlanResaleCommand}" />
-            <Button AutomationProperties.AutomationId="Resale.ApplyButton" Content="Apply Resale Handover" Command="{Binding ApplyResaleCommand}" IsEnabled="{Binding CanApplyResale}" />
+            <Button AutomationProperties.AutomationId="Migrate.PlanButton" Content="Simula Migrazione (Dry-Run)" Command="{Binding PlanMigrateCommand}" />
+            <Button AutomationProperties.AutomationId="Migrate.ApplyButton" Content="Applica Migrazione" Command="{Binding ApplyMigrateCommand}" IsEnabled="{Binding CanApplyMigrate}" />
           </StackPanel>
-          <TextBlock Text="{Binding ResaleStatusText}" FontSize="12" Foreground="#8B949E" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding MigrateStatusText}" FontSize="12" Foreground="#79C0FF" TextWrapping="Wrap" />
+          <Border Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="10" MaxHeight="160">
+            <ScrollViewer>
+              <ItemsControl AutomationProperties.AutomationId="Migrate.DpapiChecklist" ItemsSource="{Binding MigrateDpapiChecklist}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" FontSize="12" Foreground="#E3B341" TextWrapping="Wrap" Margin="0,2" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Border>
         </StackPanel>
       </Border>
 
-      <!-- Dry-Run Diff Preview & Confirmation Token Gate -->
+      <!-- ===================================================================== -->
+      <!-- MODALITA 3: PREPARA PC PER VENDITA (RESALE HANDOVER)                  -->
+      <!-- ===================================================================== -->
+      <Border IsVisible="{Binding IsResaleHandoverVisible}"
+              Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="10" Padding="16">
+        <StackPanel Spacing="12">
+          <TextBlock Text="3. Prepara il PC per la Vendita (Mantenendo Ottimizzazioni &amp; Windhawk)" FontSize="16" FontWeight="Bold" Foreground="#F2CC60" />
+          <TextBlock Text="Rimuove account, cronologie, Antigravity e dati privati, lasciando all'acquirente un account locale pulito con le tue ottimizzazioni Windows e le app che scegli."
+                     FontSize="12" Foreground="#8B949E" TextWrapping="Wrap" />
+
+          <!-- Passo 1: Hard Safety Gate -->
+          <Border Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Passo 1 — Verifica di Sicurezza Obbligatoria (Hard Safety Gate)" FontWeight="SemiBold" Foreground="#F0F6FC" />
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <TextBox Grid.Column="0" AutomationProperties.AutomationId="SafetyGate.BackupPathInput" Text="{Binding SafetyGateBackupPath, Mode=TwoWay}" Watermark="Percorso backup verificato su disco esterno/NAS (MAI su C:)" />
+                <Button Grid.Column="1" AutomationProperties.AutomationId="SafetyGate.VerifyButton" Content="Verifica Safety Gate" Command="{Binding VerifySafetyGateCommand}" />
+                <Border Grid.Column="2" Background="#1F2937" CornerRadius="6" Padding="10,6" VerticalAlignment="Center">
+                  <TextBlock AutomationProperties.AutomationId="SafetyGate.StatusBadge" Text="{Binding SafetyGateStatusBadge}" FontWeight="Bold" Foreground="#F2CC60" />
+                </Border>
+              </Grid>
+              <ItemsControl AutomationProperties.AutomationId="SafetyGate.ViolationsList" ItemsSource="{Binding SafetyGateViolations}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" FontSize="12" Foreground="#FF7B72" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- Passo 2: Checklist App a 3 Stati con Ricerca -->
+          <Border Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="12">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,260" ColumnSpacing="12">
+                <StackPanel Grid.Column="0">
+                  <TextBlock Text="Passo 2 — Scegli cosa fare di ogni App" FontWeight="SemiBold" Foreground="#F0F6FC" />
+                  <TextBlock Text="{Binding AppChecklistSummaryText}" FontSize="12" Foreground="#8B949E" />
+                </StackPanel>
+                <TextBox Grid.Column="1"
+                         AutomationProperties.AutomationId="Checklist.SearchInput"
+                         Text="{Binding AppSearchQuery, Mode=TwoWay}"
+                         Watermark="Cerca app (es. Discord, Brave, Windhawk)..."
+                         VerticalAlignment="Center" />
+              </Grid>
+
+              <Border MaxHeight="280" Background="#161B22" CornerRadius="6" Padding="6">
+                <ScrollViewer>
+                  <ItemsControl AutomationProperties.AutomationId="Checklist.AppList" ItemsSource="{Binding AppChecklist}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ResaleAppItemViewModel">
+                        <Border AutomationProperties.AutomationId="{Binding RowAutomationId}"
+                                IsVisible="{Binding IsVisibleInFilter}"
+                                Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,3">
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                            <StackPanel Grid.Column="0">
+                              <TextBlock Text="{Binding AppName}" FontWeight="SemiBold" />
+                              <TextBlock Text="{Binding DataBadge}" FontSize="11" Foreground="#8B949E" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding SourceBadge}" VerticalAlignment="Center" FontSize="11" Foreground="#79C0FF" />
+                            <ComboBox Grid.Column="2"
+                                      AutomationProperties.AutomationId="{Binding SelectorAutomationId}"
+                                      ItemsSource="{Binding PolicyOptions}"
+                                      SelectedItem="{Binding SelectedPolicy, Mode=TwoWay}"
+                                      MinWidth="190" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Border>
+
+              <!-- Avviso KeepIntact per app con dati personali -->
+              <Border AutomationProperties.AutomationId="Checklist.KeepIntactDialog"
+                      IsVisible="{Binding IsKeepIntactDialogVisible}"
+                      Background="#2B1416" BorderBrush="#F85149" BorderThickness="1" CornerRadius="8" Padding="12">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Attenzione Dati Personali — Conferma richiesta per 'KeepIntact'" FontWeight="Bold" Foreground="#FF7B72" />
+                  <TextBlock Text="{Binding KeepIntactDialogMessage}" TextWrapping="Wrap" FontSize="12" />
+                  <CheckBox AutomationProperties.AutomationId="Checklist.KeepIntactConfirmCheckBox"
+                            Content="Confermo che questa app non contiene miei dati personali"
+                            IsChecked="{Binding KeepIntactDialogChecked, Mode=TwoWay}" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button AutomationProperties.AutomationId="Checklist.KeepIntactConfirmButton"
+                            Content="Conferma KeepIntact"
+                            Command="{Binding ConfirmKeepIntactDialogCommand}"
+                            IsEnabled="{Binding KeepIntactDialogChecked}" />
+                    <Button AutomationProperties.AutomationId="Checklist.KeepIntactCancelButton"
+                            Content="Annulla (Torna a KeepClean)"
+                            Command="{Binding CancelKeepIntactDialogCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <!-- Passo 3: Account Acquirente e Opzioni -->
+          <Border Background="#0D1117" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Passo 3 — Nuovo account per l'acquirente &amp; opzioni pulizia" FontWeight="SemiBold" Foreground="#F0F6FC" />
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                <TextBox Grid.Column="0" AutomationProperties.AutomationId="Resale.NewAdminInput" Text="{Binding ResaleNewAdmin, Mode=TwoWay}" Watermark="Nome nuovo account admin (es. Owner)" />
+                <TextBox Grid.Column="1" AutomationProperties.AutomationId="Resale.SellerEmailInput" Text="{Binding ResaleSellerEmails, Mode=TwoWay}" Watermark="Le tue email (separate da virgola) per la verifica privacy" />
+              </Grid>
+              <WrapPanel Orientation="Horizontal">
+                <CheckBox AutomationProperties.AutomationId="Resale.SsdTrimToggle" Content="Esegui TRIM SSD (consigliato)" IsChecked="{Binding ResaleEnableSsdTrim, Mode=TwoWay}" Margin="0,0,14,0" />
+                <CheckBox AutomationProperties.AutomationId="Resale.CipherWToggle" Content="Wipe spazio libero (cipher /w)" IsChecked="{Binding ResaleEnableCipherW, Mode=TwoWay}" Margin="0,0,14,0" />
+                <CheckBox AutomationProperties.AutomationId="Resale.CipherWAckCheckBox" Content="Accetto usura SSD" IsChecked="{Binding ResaleAckCipherW, Mode=TwoWay}" Margin="0,0,14,0" />
+                <CheckBox AutomationProperties.AutomationId="Resale.PurgeVssToggle" Content="Elimina copie shadow VSS su C:" IsChecked="{Binding ResalePurgeVss, Mode=TwoWay}" Margin="0,0,14,0" />
+                <CheckBox AutomationProperties.AutomationId="Resale.PurgeVssAckCheckBox" Content="Confermo eliminazione VSS" IsChecked="{Binding ResaleAckVss, Mode=TwoWay}" />
+              </WrapPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button AutomationProperties.AutomationId="Resale.PlanButton" Content="Simula Vendita (Dry-Run)" Command="{Binding PlanResaleCommand}" />
+                <Button AutomationProperties.AutomationId="Resale.ApplyButton" Content="Prepara PC per Vendita" Command="{Binding ApplyResaleCommand}" IsEnabled="{Binding CanApplyResale}" />
+              </StackPanel>
+              <TextBlock Text="{Binding ResaleStatusText}" FontSize="12" Foreground="#79C0FF" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!-- ===================================================================== -->
+      <!-- RIEPILOGO SIMULAZIONE & CODICE DI CONFERMA (PULITO, NO PRINT GREZZI)  -->
+      <!-- ===================================================================== -->
       <Border AutomationProperties.AutomationId="Diff.PreviewPanel"
-              Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="14">
-        <StackPanel Spacing="8">
+              Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="10" Padding="14">
+        <StackPanel Spacing="10">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Grid.Column="0" Text="Dry-Run Diff Preview &amp; Confirmation Gate" FontSize="15" FontWeight="SemiBold" />
-            <TextBlock Grid.Column="1" AutomationProperties.AutomationId="Diff.EstimatedBytesText" Text="{Binding EstimatedBytesText}" Foreground="#79C0FF" />
+            <StackPanel Grid.Column="0" Spacing="2">
+              <TextBlock Text="Conferma Sicura del Piano (Dry-Run Gate)" FontSize="15" FontWeight="SemiBold" Foreground="#F0F6FC" />
+              <TextBlock Text="{Binding PlanSummaryText}" FontSize="12" Foreground="#8B949E" TextWrapping="Wrap" />
+            </StackPanel>
+            <Border Grid.Column="1" Background="#1F2937" CornerRadius="8" Padding="10,6" VerticalAlignment="Center">
+              <TextBlock AutomationProperties.AutomationId="Diff.EstimatedBytesText" Text="{Binding EstimatedBytesText}" FontWeight="Bold" Foreground="#79C0FF" />
+            </Border>
           </Grid>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="Confirmation Token:" Foreground="#8B949E" VerticalAlignment="Center" />
-            <TextBlock AutomationProperties.AutomationId="Diff.ConfirmationTokenText" Text="{Binding ComputedConfirmationToken}" FontFamily="Consolas,Monospace" Foreground="#7EE787" VerticalAlignment="Center" />
-          </StackPanel>
+
+          <!-- Token selezionabile + pulsante Copia Token -->
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <TextBlock Grid.Column="0" Text="Confirmation Token:" Foreground="#8B949E" VerticalAlignment="Center" />
+            <SelectableTextBlock Grid.Column="1"
+                                 AutomationProperties.AutomationId="Diff.ConfirmationTokenText"
+                                 Text="{Binding ComputedConfirmationToken}"
+                                 FontFamily="Consolas,Monospace"
+                                 FontSize="12"
+                                 Foreground="#7EE787"
+                                 VerticalAlignment="Center" />
+            <Button Grid.Column="2"
+                    AutomationProperties.AutomationId="Diff.CopyTokenButton"
+                    Content="{Binding TokenCopyButtonText}"
+                    IsEnabled="{Binding HasConfirmationToken}"
+                    Click="OnCopyConfirmationTokenClick"
+                    ToolTip.Tip="Copia il Confirmation Token negli appunti con un clic" />
+          </Grid>
+
           <TextBox AutomationProperties.AutomationId="Diff.ConfirmationTokenInput"
                    Text="{Binding EnteredConfirmationToken, Mode=TwoWay}"
-                   Watermark="Paste exact 64-char Dry-Run Confirmation Token to unlock Apply" />
-          <ItemsControl AutomationProperties.AutomationId="Diff.WarningsList" ItemsSource="{Binding PlanWarnings}">
+                   Watermark="Incolla qui il Confirmation Token per sbloccare il pulsante Esegui / Applica" />
+
+          <ItemsControl AutomationProperties.AutomationId="Diff.WarningsList"
+                        IsVisible="{Binding HasPlanWarnings}"
+                        ItemsSource="{Binding PlanWarnings}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
-                <TextBlock Text="{Binding}" FontSize="12" Foreground="#F2CC60" TextWrapping="Wrap" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <ItemsControl AutomationProperties.AutomationId="Diff.OperationsList" ItemsSource="{Binding PlannedOperations}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
-                <TextBlock Text="{Binding}" FontSize="12" Foreground="#C9D1D9" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding}" FontSize="12" Foreground="#F2CC60" TextWrapping="Wrap" Margin="0,2" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
       </Border>
 
-      <!-- Integrated Post-Sanitize Privacy Audit Viewer -->
+      <!-- ===================================================================== -->
+      <!-- VERIFICA PRIVACY (POST-SANITIZE AUDIT VIEWER)                         -->
+      <!-- ===================================================================== -->
       <Border AutomationProperties.AutomationId="Audit.ViewerPanel"
-              Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="8" Padding="14">
+              Background="#161B22" BorderBrush="#30363D" BorderThickness="1" CornerRadius="10" Padding="14">
         <StackPanel Spacing="8">
-          <StackPanel Orientation="Horizontal" Spacing="12">
-            <TextBlock Text="Post-Sanitize Privacy Audit Viewer" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <Button AutomationProperties.AutomationId="Audit.RunButton" Content="Run Privacy Audit" Command="{Binding RunAuditCommand}" />
-            <Border Background="#1F2937" CornerRadius="6" Padding="8,4">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+            <StackPanel Grid.Column="0">
+              <TextBlock Text="Verifica Privacy Finale (Privacy Auditor)" FontSize="15" FontWeight="SemiBold" Foreground="#F0F6FC" />
+              <TextBlock Text="{Binding AuditSummaryText}" FontSize="12" Foreground="#8B949E" TextWrapping="Wrap" />
+            </StackPanel>
+            <Border Grid.Column="1" Background="#1F2937" CornerRadius="6" Padding="10,6" VerticalAlignment="Center">
               <TextBlock AutomationProperties.AutomationId="Audit.VerdictBadge" Text="{Binding AuditVerdictBadge}" FontWeight="Bold" Foreground="#79C0FF" />
             </Border>
-          </StackPanel>
+            <Button Grid.Column="2"
+                    AutomationProperties.AutomationId="Audit.RunButton"
+                    Content="Esegui Verifica Privacy"
+                    Command="{Binding RunAuditCommand}"
+                    ToolTip.Tip="Controlla in sola lettura che non ci siano tracce personali residue" />
+          </Grid>
+
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="SHA-256 Digest:" Foreground="#8B949E" />
-            <TextBlock AutomationProperties.AutomationId="Audit.ReportDigestText" Text="{Binding AuditReportDigest}" FontFamily="Consolas,Monospace" FontSize="12" />
+            <TextBlock Text="Firma Report (SHA-256):" FontSize="11" Foreground="#8B949E" />
+            <SelectableTextBlock AutomationProperties.AutomationId="Audit.ReportDigestText" Text="{Binding AuditReportDigest}" FontFamily="Consolas,Monospace" FontSize="11" Foreground="#C9D1D9" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="16">
             <TextBlock AutomationProperties.AutomationId="Audit.ExportJsonPathText" Text="{Binding AuditJsonPath}" FontSize="11" Foreground="#8B949E" />
@@ -293,10 +590,51 @@
           <ItemsControl AutomationProperties.AutomationId="Audit.FindingsList" ItemsSource="{Binding AuditFindings}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
-                <TextBlock Text="{Binding}" FontSize="12" Foreground="#FF7B72" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding}" FontSize="12" Foreground="#FF7B72" TextWrapping="Wrap" Margin="0,1" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- ===================================================================== -->
+      <!-- CASSETTO LOG TECNICO (NASCOSTO DI DEFAULT — SI APRE DAL PULSANTE LOG) -->
+      <!-- ===================================================================== -->
+      <Border AutomationProperties.AutomationId="Log.DrawerPanel"
+              IsVisible="{Binding IsLogPanelVisible}"
+              Background="#0B0F14" BorderBrush="#30363D" BorderThickness="1" CornerRadius="10" Padding="14">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBlock Grid.Column="0" Text="Log Tecnico &amp; Dettaglio Operazioni" FontSize="14" FontWeight="SemiBold" Foreground="#C9D1D9" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Pulisci Log" Command="{Binding ClearLogCommand}" />
+            <Button Grid.Column="2" Content="Chiudi" Command="{Binding ToggleLogPanelCommand}" />
+          </Grid>
+
+          <TextBlock Text="Registro attività:" FontSize="12" Foreground="#8B949E" />
+          <Border Background="#161B22" CornerRadius="6" Padding="8" MaxHeight="160">
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding ActivityLog}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" FontFamily="Consolas,Monospace" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Border>
+
+          <TextBlock Text="Elenco tecnico operazioni pianificate (Dry-Run):" FontSize="12" Foreground="#8B949E" />
+          <Border Background="#161B22" CornerRadius="6" Padding="8" MaxHeight="200">
+            <ScrollViewer>
+              <ItemsControl AutomationProperties.AutomationId="Diff.OperationsList" ItemsSource="{Binding PlannedOperations}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" FontFamily="Consolas,Monospace" FontSize="11" Foreground="#C9D1D9" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Border>
         </StackPanel>
       </Border>
 

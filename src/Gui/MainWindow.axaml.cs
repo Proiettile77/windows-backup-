@@ -14,6 +14,10 @@ public partial class MainWindow : Window
 
         var sandboxRoot = Environment.GetEnvironmentVariable("WINSHIFT_SANDBOX_ROOT");
         var manifestsDir = Environment.GetEnvironmentVariable("WINSHIFT_MANIFESTS_DIR");
+        if (string.IsNullOrWhiteSpace(manifestsDir) && string.IsNullOrWhiteSpace(sandboxRoot))
+        {
+            manifestsDir = AutoDiscoverManifestsDirectory();
+        }
 
         var engine = !string.IsNullOrWhiteSpace(sandboxRoot)
             ? WinShiftEngine.Create(sandboxRoot)
@@ -25,5 +29,50 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
 
         Closed += (_, _) => _viewModel.Dispose();
+    }
+
+    private async void OnCopyConfirmationTokenClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        var token = _viewModel.ComputedConfirmationToken;
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return;
+        }
+
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is not null)
+        {
+            await clipboard.SetTextAsync(token);
+            _viewModel.MarkTokenCopied();
+        }
+    }
+
+    private static string? AutoDiscoverManifestsDirectory()
+    {
+        var candidates = new[]
+        {
+            Path.Combine(AppContext.BaseDirectory, "manifests"),
+            Path.Combine(Directory.GetCurrentDirectory(), "manifests")
+        };
+
+        foreach (var candidate in candidates)
+        {
+            if (Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        for (var i = 0; i < 4 && dir is not null; i++, dir = dir.Parent)
+        {
+            var probe = Path.Combine(dir.FullName, "manifests");
+            if (Directory.Exists(probe))
+            {
+                return probe;
+            }
+        }
+
+        return null;
     }
 }
