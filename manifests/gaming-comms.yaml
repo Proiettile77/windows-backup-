@@ -1,0 +1,662 @@
+schemaVersion: "1.0"
+id: gaming-comms
+name: Gaming, RGB & Comms Suite
+description: >-
+  Declarative manifest covering Steam, Epic Games Launcher, Discord, SignalRGB (including
+  SignalRgb.Service and hidden Store Appx remnants), PhoneBox (explicitly wiping config.json.bak
+  and wifi-adb-phones.json), and LibreHardwareMonitor with strict DPAPI classification and Resale
+  cleanup rules.
+category: gaming-comms
+detect:
+  paths:
+    - '%PROGRAMFILES(X86)%\Steam'
+    - '%LOCALAPPDATA%\Steam'
+    - '%LOCALAPPDATA%\EpicGamesLauncher'
+    - '%APPDATA%\discord'
+    - '%LOCALAPPDATA%\VortxEngine'
+    - '%APPDATA%\PhoneBox'
+    - '%PROGRAMFILES%\LibreHardwareMonitor'
+  registryKeys:
+    - 'HKLM\SOFTWARE\WOW6432Node\Valve\Steam'
+    - 'HKLM\SOFTWARE\WOW6432Node\Epic Games\EpicGamesLauncher'
+    - 'HKCU\Software\WhirlwindFX\SignalRgb'
+  wingetIds:
+    - 'Valve.Steam'
+    - 'EpicGames.EpicGamesLauncher'
+    - 'Discord.Discord'
+    - 'WhirlwindFX.SignalRgb'
+    - 'LibreHardwareMonitor.LibreHardwareMonitor'
+  services:
+    - 'SignalRgb.Service'
+classification: personal
+apps:
+  - id: steam
+    name: Steam
+    wingetId: 'Valve.Steam'
+    defaultResaleAction: UninstallCompletely
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%PROGRAMFILES(X86)%\Steam'
+        - '%LOCALAPPDATA%\Steam\local.vdf'
+      registryKeys:
+        - 'HKLM\SOFTWARE\WOW6432Node\Valve\Steam'
+        - 'HKCU\Software\Valve\Steam'
+      wingetIds:
+        - 'Valve.Steam'
+    stopProcesses:
+      - 'steam.exe'
+      - 'steamwebhelper.exe'
+    dpapiGuidance: >-
+      Steam ConnectCache JWT refresh tokens in local.vdf and ssfn* machine sentry files are bound
+      to Windows DPAPI and cannot transfer raw across PCs. Sign in cleanly with Steam Guard on the
+      target PC.
+    notes: Removes saved accounts (loginusers.vdf, config.vdf, userdata) and DPAPI tokens on Resale.
+  - id: epic-games
+    name: Epic Games Launcher
+    wingetId: 'EpicGames.EpicGamesLauncher'
+    defaultResaleAction: UninstallCompletely
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%LOCALAPPDATA%\EpicGamesLauncher'
+        - '%PROGRAMFILES(X86)%\Epic Games\Launcher'
+      registryKeys:
+        - 'HKLM\SOFTWARE\WOW6432Node\Epic Games\EpicGamesLauncher'
+      wingetIds:
+        - 'EpicGames.EpicGamesLauncher'
+    stopProcesses:
+      - 'EpicGamesLauncher.exe'
+      - 'EpicWebHelper.exe'
+    dpapiGuidance: >-
+      Epic Games Launcher [RememberMe] tokens in GameUserSettings.ini are DPAPI/machine-bound and
+      CEF webcache* cookies are session-bound; sign in cleanly on the target PC.
+    notes: Removes Saved sessions, webcache*, manifests, and HKCU Epic keys during Resale.
+  - id: discord
+    name: Discord
+    wingetId: 'Discord.Discord'
+    defaultResaleAction: UninstallCompletely
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%APPDATA%\discord'
+        - '%LOCALAPPDATA%\Discord'
+      wingetIds:
+        - 'Discord.Discord'
+    stopProcesses:
+      - 'Discord.exe'
+      - 'DiscordPTB.exe'
+      - 'DiscordCanary.exe'
+    dpapiGuidance: >-
+      Discord Electron Local State master keys, leveldb dQw4w9WgXcQ auth tokens, and Network
+      Cookies are protected by Windows DPAPI safeStorage and cannot migrate raw across PCs. Sign
+      in cleanly (QR or credentials + MFA) on the target PC.
+    notes: Wipes all Discord Stable/PTB/Canary profile directories and DPAPI token stores on Resale.
+  - id: signalrgb
+    name: SignalRGB
+    wingetId: 'WhirlwindFX.SignalRgb'
+    defaultResaleAction: KeepClean
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%LOCALAPPDATA%\VortxEngine'
+        - '%APPDATA%\WhirlwindFX'
+        - '%LOCALAPPDATA%\WhirlwindFX'
+      registryKeys:
+        - 'HKCU\Software\WhirlwindFX\SignalRgb'
+      wingetIds:
+        - 'WhirlwindFX.SignalRgb'
+      appxPackages:
+        - '*SignalRgb*'
+        - '*WhirlwindFX*'
+      services:
+        - 'SignalRgb.Service'
+    stopProcesses:
+      - 'SignalRgb.exe'
+      - 'SignalRgbLauncher.exe'
+    stopAndDeleteServicesOnUninstall:
+      - 'SignalRgb.Service'
+    removeAppxPatternsOnUninstall:
+      - '*SignalRgb*'
+      - '*WhirlwindFX*'
+    dpapiGuidance: >-
+      SignalRGB account/Pro authentication tokens are machine-bound; sign back into your SignalRGB
+      account on the target PC after restoring custom plugins and layouts.
+    notes: >-
+      Keep-Clean clears account state and caches while preserving hardware lighting layouts; full
+      uninstall explicitly stops/deletes SignalRgb.Service and removes hidden *SignalRgb* Appx packages.
+  - id: phonebox
+    name: PhoneBox
+    defaultResaleAction: UninstallCompletely
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%APPDATA%\PhoneBox\config.json'
+        - '%LOCALAPPDATA%\PhoneBox\app'
+    stopProcesses:
+      - 'PhoneBox.exe'
+    dpapiGuidance: >-
+      Re-pair trusted Android ADB devices and re-enter any API/RTSP integrations cleanly on the
+      target PC; never retain PhoneBox config.json or config.json.bak on a Resale machine.
+    notes: >-
+      Personal phone companion whose config.json AND config.json.bak store Slack/Gitea/Jellyfin API
+      tokens, RTSP camera credentials, and wifi-adb-phones.json LAN device records; always purged on Resale.
+  - id: libre-hardware-monitor
+    name: LibreHardwareMonitor
+    wingetId: 'LibreHardwareMonitor.LibreHardwareMonitor'
+    defaultResaleAction: KeepClean
+    allowKeepIntactWithoutWarning: true
+    detect:
+      paths:
+        - '%PROGRAMFILES%\LibreHardwareMonitor'
+        - '%PROGRAMFILES%\LibreHardwareMonitor\LibreHardwareMonitor.config'
+      wingetIds:
+        - 'LibreHardwareMonitor.LibreHardwareMonitor'
+    stopProcesses:
+      - 'LibreHardwareMonitor.exe'
+    notes: >-
+      Portable open-source hardware sensor telemetry utility containing zero personal account data;
+      config is scrubbed of any hardcoded user paths and CSV telemetry logs are cleared on Resale.
+paths:
+  - id: steam-library-folders
+    appId: steam
+    description: Steam library folder structure metadata (libraryfolders.vdf).
+    path: '%PROGRAMFILES(X86)%\Steam\steamapps\libraryfolders.vdf'
+    kind: file
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveClean
+  - id: steam-skins
+    appId: steam
+    description: Steam custom UI skins directory.
+    path: '%PROGRAMFILES(X86)%\Steam\skins'
+    kind: directory
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveClean
+  - id: steam-local-vdf
+    appId: steam
+    description: Steam local.vdf ConnectCache containing DPAPI-encrypted JWT refresh tokens.
+    path: '%LOCALAPPDATA%\Steam\local.vdf'
+    kind: file
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Steam local.vdf ConnectCache tokens are Windows DPAPI-bound; sign in cleanly with Steam Guard on the new PC.'
+  - id: steam-sentry-files
+    appId: steam
+    description: Legacy Steam machine sentry files (ssfn*) bound to machine identity.
+    path: '%PROGRAMFILES(X86)%\Steam\ssfn*'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Steam ssfn* sentry files are bound to the source machine; re-authorize Steam Guard on the target PC.'
+  - id: steam-loginusers
+    appId: steam
+    description: Steam loginusers.vdf listing seller SteamID64, account names, and personas.
+    path: '%PROGRAMFILES(X86)%\Steam\config\loginusers.vdf'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: steam-config-vdf
+    appId: steam
+    description: Steam config.vdf containing account mappings and ConnectCache metadata.
+    path: '%PROGRAMFILES(X86)%\Steam\config\config.vdf'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: steam-userdata
+    appId: steam
+    description: Steam per-account userdata (local saves, screenshots, shortcuts, localconfig.vdf).
+    path: '%PROGRAMFILES(X86)%\Steam\userdata'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: steam-htmlcache
+    appId: steam
+    description: Steam embedded CEF htmlcache (web cookies and storefront session caches).
+    path: '%LOCALAPPDATA%\Steam\htmlcache'
+    kind: directory
+    classification: personal
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: steam-logs
+    appId: steam
+    description: Steam client diagnostic logs containing account identifiers.
+    path: '%PROGRAMFILES(X86)%\Steam\logs'
+    kind: directory
+    classification: personal
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: steam-dumps
+    appId: steam
+    description: Steam crash minidumps purged during Resale handover.
+    path: '%PROGRAMFILES(X86)%\Steam\dumps'
+    kind: directory
+    classification: personal
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: epic-engine-ini
+    appId: epic-games
+    description: Epic Games Launcher non-auth performance configuration (Engine.ini).
+    path: '%LOCALAPPDATA%\EpicGamesLauncher\Saved\Config\Windows\Engine.ini'
+    kind: file
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: epic-launcher-installed
+    appId: epic-games
+    description: Epic Games Launcher installed titles registry metadata.
+    path: '%PROGRAMDATA%\Epic\UnrealEngineLauncher\LauncherInstalled.dat'
+    kind: file
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: epic-gameusersettings
+    appId: epic-games
+    description: Epic Games Launcher GameUserSettings.ini containing DPAPI/machine-bound [RememberMe] token.
+    path: '%LOCALAPPDATA%\EpicGamesLauncher\Saved\Config\Windows\GameUserSettings.ini'
+    kind: file
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Epic Games Launcher GameUserSettings.ini [RememberMe] session token is machine/DPAPI-bound; sign in cleanly on the target PC.'
+  - id: epic-webcache
+    appId: epic-games
+    description: Epic Games Launcher CEF webcache* directories containing session cookies.
+    path: '%LOCALAPPDATA%\EpicGamesLauncher\Saved\webcache*'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: epic-saved-data
+    appId: epic-games
+    description: Epic Games Launcher Saved\Data personal launcher metadata.
+    path: '%LOCALAPPDATA%\EpicGamesLauncher\Saved\Data'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: epic-saved-logs
+    appId: epic-games
+    description: Epic Games Launcher Saved\Logs diagnostic logs.
+    path: '%LOCALAPPDATA%\EpicGamesLauncher\Saved\Logs'
+    kind: directory
+    classification: personal
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: epic-programdata-manifests
+    appId: epic-games
+    description: Epic Games ProgramData owned-title receipt manifests.
+    path: '%PROGRAMDATA%\Epic\EpicGamesLauncher\Data\Manifests'
+    kind: directory
+    classification: personal
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: discord-settings
+    appId: discord
+    description: Discord non-auth UI and window preferences (settings.json).
+    path: '%APPDATA%\discord\settings.json'
+    kind: file
+    classification: portable
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: discord-local-state
+    appId: discord
+    description: Discord Electron Local State containing User-DPAPI os_crypt master key.
+    path: '%APPDATA%\discord\Local State'
+    kind: file
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Discord Local State os_crypt key is bound to Windows User DPAPI; sign into Discord cleanly on the target PC.'
+  - id: discord-leveldb
+    appId: discord
+    description: Discord Local Storage LevelDB containing DPAPI-wrapped dQw4w9WgXcQ auth tokens.
+    path: '%APPDATA%\discord\Local Storage\leveldb'
+    kind: directory
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Discord leveldb authentication tokens are DPAPI-wrapped via Electron safeStorage; log in again on the target PC.'
+  - id: discord-cookies
+    appId: discord
+    description: Discord Electron Network Cookies encrypted with Windows DPAPI.
+    path: '%APPDATA%\discord\Network\Cookies'
+    kind: file
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Discord cookies are DPAPI-protected; re-authenticate cleanly on the target PC.'
+  - id: discord-session-storage
+    appId: discord
+    description: Discord Electron Session Storage directory.
+    path: '%APPDATA%\discord\Session Storage'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: discord-indexeddb
+    appId: discord
+    description: Discord IndexedDB cached channels and message metadata.
+    path: '%APPDATA%\discord\IndexedDB'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: discord-resale-wipe
+    appId: discord
+    description: Full Discord, Discord PTB, and Discord Canary roaming profile directories wiped on Resale.
+    path: '%APPDATA%\discord*'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: signalrgb-plugins
+    appId: signalrgb
+    description: Custom SignalRGB JavaScript device and lighting effect plugins.
+    path: '%USERPROFILE%\Documents\WhirlwindFX\Plugins'
+    kind: directory
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: signalrgb-layouts
+    appId: signalrgb
+    description: SignalRGB hardware canvas and LED device layouts.
+    path: '%APPDATA%\WhirlwindFX\SignalRgb\Layouts'
+    kind: directory
+    classification: portable
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: scrubPersonalPaths
+  - id: signalrgb-auth-tokens
+    appId: signalrgb
+    description: SignalRGB local account and Pro authentication token files protected by DPAPI.
+    path: '%LOCALAPPDATA%\WhirlwindFX\SignalRgb\token*'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'SignalRGB account tokens are machine-bound; sign back into your SignalRGB account on the target PC.'
+  - id: signalrgb-cache
+    appId: signalrgb
+    description: SignalRGB Firebase and UI cache directory purged on Resale.
+    path: '%LOCALAPPDATA%\WhirlwindFX\SignalRgb\cache'
+    kind: directory
+    classification: personal
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: signalrgb-logs
+    appId: signalrgb
+    description: SignalRGB application logs purged on Resale.
+    path: '%LOCALAPPDATA%\WhirlwindFX\SignalRgb\Logs'
+    kind: directory
+    classification: personal
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: phonebox-config
+    appId: phonebox
+    description: PhoneBox config.json containing API keys, RTSP camera credentials, and trusted USB serials.
+    path: '%APPDATA%\PhoneBox\config.json'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: phonebox-config-bak
+    appId: phonebox
+    description: PhoneBox config.json.bak retaining previous API tokens and camera credentials (critical Resale target).
+    path: '%APPDATA%\PhoneBox\config.json.bak'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: phonebox-wifi-adb
+    appId: phonebox
+    description: PhoneBox wifi-adb-phones.json listing paired phone serials, names, and LAN IPs.
+    path: '%APPDATA%\PhoneBox\wifi-adb-phones.json'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: phonebox-agent-log
+    appId: phonebox
+    description: PhoneBox local agent diagnostic log purged on Resale.
+    path: '%APPDATA%\PhoneBox\agent.log'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: phonebox-localappdata
+    appId: phonebox
+    description: PhoneBox LocalAppData binary/runtime directory removed on Resale uninstall.
+    path: '%LOCALAPPDATA%\PhoneBox'
+    kind: directory
+    classification: personal
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: phonebox-appdata-wipe
+    appId: phonebox
+    description: Complete PhoneBox roaming directory wipe guaranteeing config.json and config.json.bak removal.
+    path: '%APPDATA%\PhoneBox'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: lhm-config
+    appId: libre-hardware-monitor
+    description: LibreHardwareMonitor XML sensor layout and tray icon configuration (zero personal account data).
+    path: '%PROGRAMFILES%\LibreHardwareMonitor\LibreHardwareMonitor.config'
+    kind: file
+    classification: portable
+    containsSecretsRisk: false
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: scrubPersonalPaths
+  - id: lhm-logs
+    appId: libre-hardware-monitor
+    description: Optional LibreHardwareMonitor hardware telemetry CSV logs directory cleared on Resale.
+    path: '%PROGRAMFILES%\LibreHardwareMonitor\Logs'
+    kind: directory
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: lhm-root-csv-logs
+    appId: libre-hardware-monitor
+    description: Optional root-level LibreHardwareMonitor CSV sensor logs cleared on Resale.
+    path: '%PROGRAMFILES%\LibreHardwareMonitor\LibreHardwareMonitorLog-*.csv'
+    kind: glob
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+registryKeys:
+  - id: steam-hkcu
+    appId: steam
+    description: Steam per-user HKCU AutoLoginUser and RememberPassword state.
+    hive: HKCU
+    subKey: 'Software\Valve\Steam'
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: epic-hkcu
+    appId: epic-games
+    description: Epic Games Launcher per-user HKCU registry settings.
+    hive: HKCU
+    subKey: 'Software\Epic Games'
+    classification: personal
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: discord-hkcu
+    appId: discord
+    description: Discord per-user HKCU registry entries.
+    hive: HKCU
+    subKey: 'Software\Discord'
+    classification: personal
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: signalrgb-hkcu
+    appId: signalrgb
+    description: SignalRGB per-user HKCU account and Pro sign-in state.
+    hive: HKCU
+    subKey: 'Software\WhirlwindFX\SignalRgb'
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: delete
+services:
+  - id: signalrgb-service
+    appId: signalrgb
+    serviceName: 'SignalRgb.Service'
+    displayName: 'SignalRGB Service'
+    captureStartupType: true
+    isProtected: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: stopAndDeleteOnUninstall
+scheduledTasks:
+  - id: lhm-logon-task
+    appId: libre-hardware-monitor
+    taskPathPattern: '\LibreHardwareMonitor'
+    excludeMicrosoft: true
+    auditUserPrincipal: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: pruneUserOwned
+auditRules:
+  forbiddenPaths:
+    - '%LOCALAPPDATA%\Steam\local.vdf'
+    - '%PROGRAMFILES(X86)%\Steam\config\loginusers.vdf'
+    - '%PROGRAMFILES(X86)%\Steam\userdata'
+    - '%LOCALAPPDATA%\EpicGamesLauncher\Saved'
+    - '%APPDATA%\discord'
+    - '%APPDATA%\PhoneBox'
+    - '%APPDATA%\PhoneBox\config.json.bak'
+    - '%APPDATA%\PhoneBox\wifi-adb-phones.json'
+  forbiddenRegistryKeys:
+    - 'HKCU\Software\Valve\Steam'
+    - 'HKCU\Software\Epic Games'
+    - 'HKCU\Software\Discord'
+    - 'HKCU\Software\WhirlwindFX\SignalRgb'
+  scanPathsForPiiAndSecrets:
+    - '%PROGRAMFILES%\LibreHardwareMonitor\LibreHardwareMonitor.config'
+    - '%APPDATA%\WhirlwindFX\SignalRgb\Layouts'
+  customSecretPatterns:
+    - 'dQw4w9WgXcQ:[A-Za-z0-9+/=]{20,}'
+    - '\bxox[baprs]-[0-9A-Za-z-]{10,}\b'
+    - '\brtsp://[^:\s/@]+:[^@\s/]+@[^\s/]+'
+backupRules:
+  includeInSnapshot: true
+  includeInPersonalClone: true
+  encryptRequired: true
+  excludeCaches:
+    - 'htmlcache\**'
+    - 'webcache*\**'
+    - 'Cache\**'
+    - 'Code Cache\**'
+    - 'GPUCache\**'
+    - 'Crashpad\**'
+    - 'Logs\**'
+migrateRules:
+  autoRestore: true
+  dpapiGuidance: >-
+    Steam (local.vdf, ssfn*), Epic Games ([RememberMe]), Discord (Local State + leveldb), and
+    SignalRGB auth tokens are DPAPI/machine-bound and excluded from raw cross-PC copy. Sign into
+    each launcher cleanly on the target PC.
+  crossMachineWarnings:
+    - 'Steam local.vdf ConnectCache, Epic GameUserSettings.ini [RememberMe], and Discord leveldb tokens require fresh login on the target PC.'
+    - 'PhoneBox config.json contains API keys and camera credentials; review trusted USB serials and LAN IPs after migrating.'
+    - 'SignalRGB uninstall requires removing SignalRgb.Service and hidden *SignalRgb* Appx packages in addition to WinGet uninstall.'
+sanitizeRules:
+  defaultResaleAction: UninstallCompletely
+  allowKeepIntactWithoutWarning: false
+  stopProcesses:
+    - 'steam.exe'
+    - 'steamwebhelper.exe'
+    - 'EpicGamesLauncher.exe'
+    - 'Discord.exe'
+    - 'SignalRgb.exe'
+    - 'PhoneBox.exe'
+    - 'LibreHardwareMonitor.exe'
+  stopAndDeleteServicesOnUninstall:
+    - 'SignalRgb.Service'
+  removeAppxPatternsOnUninstall:
+    - '*SignalRgb*'
+    - '*WhirlwindFX*'
+  verifyAbsentOnAudit:
+    - '%LOCALAPPDATA%\Steam\local.vdf'
+    - '%APPDATA%\discord'
+    - '%APPDATA%\PhoneBox'
+    - '%APPDATA%\PhoneBox\config.json.bak'
+  notes: >-
+    Purges personal gaming/comms accounts, DPAPI tokens, PhoneBox config.json + config.json.bak +
+    wifi-adb-phones.json, and SignalRGB service/Appx remnants while allowing Keep-Clean for
+    SignalRGB and LibreHardwareMonitor.

@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build, Lint, Manifest Schema & Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore WinShift.sln
+
+      - name: Build solution (Release, warnings as errors)
+        run: dotnet build WinShift.sln -c Release --no-restore --no-incremental
+
+      - name: Validate manifest YAML files against JSON Schema Draft 2020-12
+        run: dotnet test tests/WinShift.Manifest.Tests/WinShift.Manifest.Tests.csproj -c Release --no-build --verbosity normal
+
+      - name: Run Core Engine unit and integration tests with >=80% coverage gate
+        shell: pwsh
+        run: |
+          dotnet test tests/WinShift.Core.Tests/WinShift.Core.Tests.csproj `
+            -c Release --no-build `
+            --collect:"XPlat Code Coverage" `
+            --results-directory TestResults/Core `
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include="[WinShift.Core]*" `
+               DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeByFile="**/Platform/Windows/**"
+
+          $covFile = Get-ChildItem -Path TestResults/Core -Recurse -Filter coverage.cobertura.xml | Select-Object -First 1
+          if (-not $covFile) { throw "Coverage XML report not generated." }
+          [xml]$xml = Get-Content $covFile.FullName
+          $lineRate = [double]$xml.coverage.'line-rate' * 100.0
+          Write-Host ("WinShift.Core line coverage: {0:N2}% (minimum required: 80.00%)" -f $lineRate)
+          if ($lineRate -lt 80.0) {
+            throw ("Core coverage gate failed: {0:N2}% < 80%" -f $lineRate)
+          }
+
+      - name: Run CLI, GUI Headless, and Opaque-Box E2E test suites
+        run: |
+          dotnet test tests/WinShift.Cli.Tests/WinShift.Cli.Tests.csproj -c Release --no-build
+          dotnet test tests/WinShift.Gui.Tests/WinShift.Gui.Tests.csproj -c Release --no-build
+          dotnet test tests/WinShift.E2E.Tests/WinShift.E2E.Tests.csproj -c Release --no-build
+
+      - name: Verify win-x64 self-contained single-file CLI and GUI publish
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          dotnet publish src/Cli/WinShift.Cli.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o artifacts/ci-win-x64/cli
+          dotnet publish src/Gui/WinShift.Gui.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o artifacts/ci-win-x64/gui

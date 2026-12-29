@@ -1,0 +1,36 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Core: Cryptography, Manifests, DI & Windows Platform Adapters (all MIT) -->
+    <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <!-- STRICTLY PINNED < 9.0.0: JsonSchema.Net 8.0.5 is MIT; 9.x switched to proprietary OSMFEULA.txt -->
+    <PackageVersion Include="JsonSchema.Net" Version="8.0.5" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
+    <PackageVersion Include="System.Management" Version="8.0.0" />
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+    <PackageVersion Include="System.ServiceProcess.ServiceController" Version="8.0.1" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
+
+    <!-- CLI (MIT) -->
+    <PackageVersion Include="Spectre.Console" Version="0.57.2" />
+    <PackageVersion Include="Spectre.Console.Cli" Version="0.57.2" />
+
+    <!-- Desktop GUI (MIT) -->
+    <PackageVersion Include="Avalonia" Version="11.3.24" />
+    <PackageVersion Include="Avalonia.Desktop" Version="11.3.24" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="11.3.24" />
+    <PackageVersion Include="Avalonia.Headless.XUnit" Version="11.3.24" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+
+    <!-- Testing & Coverage (MIT / Apache-2.0) -->
+    <PackageVersion Include="coverlet.collector" Version="6.0.4" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+  </ItemGroup>
+</Project>

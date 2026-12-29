@@ -1,0 +1,485 @@
+schemaVersion: "1.0"
+id: windows-tweaks
+name: Windows System Optimizations
+description: >-
+  Allowlisted Windows 10/11 system optimizations spanning HKLM telemetry/gaming/multimedia
+  policies, HKCU UI/taskbar/explorer/theme/context-menu tweaks inherited via Default NTUSER.DAT,
+  protected and tunable Windows services, power plans, non-Microsoft scheduled tasks, startup
+  locations, and DISM default app associations.
+category: system
+detect:
+  alwaysPresent: true
+  registryKeys:
+    - 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+classification: portable
+paths: []
+registryKeys:
+  - id: hklm-policy-datacollection
+    description: Machine-wide Windows telemetry and feedback policy settings.
+    hive: HKLM
+    subKey: 'SOFTWARE\Policies\Microsoft\Windows\DataCollection'
+    valueNames:
+      - 'AllowTelemetry'
+      - 'DoNotShowFeedbackNotifications'
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+  - id: hklm-policy-cloudcontent
+    description: Consumer features, soft landing, and cloud-optimized content policy flags.
+    hive: HKLM
+    subKey: 'SOFTWARE\Policies\Microsoft\Windows\CloudContent'
+    valueNames:
+      - 'DisableWindowsConsumerFeatures'
+      - 'DisableSoftLanding'
+      - 'DisableCloudOptimizedContent'
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+  - id: hklm-policy-advertisinginfo
+    description: Machine-wide Windows Advertising ID policy.
+    hive: HKLM
+    subKey: 'SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo'
+    valueNames:
+      - 'DisabledByGroupPolicy'
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+  - id: hklm-policy-copilot
+    description: Machine-wide Windows Copilot policy setting.
+    hive: HKLM
+    subKey: 'SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot'
+    valueNames:
+      - 'TurnOffWindowsCopilot'
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+  - id: hklm-currentversion-datacollection
+    description: CurrentVersion telemetry policy override.
+    hive: HKLM
+    subKey: 'SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection'
+    valueNames:
+      - 'AllowTelemetry'
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+  - id: hklm-multimedia-systemprofile
+    description: MMCSS network throttling and system responsiveness tuning.
+    hive: HKLM
+    subKey: 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
+    valueNames:
+      - 'NetworkThrottlingIndex'
+      - 'SystemResponsiveness'
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+  - id: hklm-multimedia-tasks-games
+    description: MMCSS Games scheduling priority and GPU priority tuning.
+    hive: HKLM
+    subKey: 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
+    valueNames:
+      - 'GPU Priority'
+      - 'Priority'
+      - 'Scheduling Category'
+      - 'SFIO Priority'
+      - 'Affinity'
+      - 'Background Only'
+      - 'Clock Rate'
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+  - id: hklm-graphicsdrivers-hags
+    description: Hardware-Accelerated GPU Scheduling (HAGS) state.
+    hive: HKLM
+    subKey: 'SYSTEM\CurrentControlSet\Control\GraphicsDrivers'
+    valueNames:
+      - 'HwSchMode'
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+  - id: hkcu-explorer-advanced
+    description: File Explorer and taskbar visibility preferences inherited by new clean profiles.
+    hive: HKCU
+    subKey: 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+    valueNames:
+      - 'Hidden'
+      - 'HideFileExt'
+      - 'LaunchTo'
+      - 'ShowSuperHidden'
+      - 'TaskbarAl'
+      - 'TaskbarDa'
+      - 'TaskbarMn'
+      - 'ShowTaskViewButton'
+      - 'TaskbarGlomLevel'
+      - 'UseCompactMode'
+    inheritToDefaultUser: true
+    inheritTarget: defaultNtuser
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: injectToDefaultHive
+  - id: hkcu-search-settings
+    description: Windows Search taskbar mode and web search preferences.
+    hive: HKCU
+    subKey: 'Software\Microsoft\Windows\CurrentVersion\Search'
+    valueNames:
+      - 'SearchboxTaskbarMode'
+      - 'BingSearchEnabled'
+      - 'CortanaConsent'
+    inheritToDefaultUser: true
+    inheritTarget: defaultNtuser
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: injectToDefaultHive
+  - id: hkcu-themes-personalize
+    description: Light/dark mode, transparency, and accent color theme preferences.
+    hive: HKCU
+    subKey: 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+    valueNames:
+      - 'AppsUseLightTheme'
+      - 'SystemUsesLightTheme'
+      - 'EnableTransparency'
+      - 'ColorPrevalence'
+    inheritToDefaultUser: true
+    inheritTarget: defaultNtuser
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: injectToDefaultHive
+  - id: hkcu-dwm-personalize
+    description: Desktop Window Manager accent and Aero Peek settings.
+    hive: HKCU
+    subKey: 'Software\Microsoft\Windows\DWM'
+    valueNames:
+      - 'AccentColor'
+      - 'ColorPrevalence'
+      - 'EnableAeroPeek'
+    inheritToDefaultUser: true
+    inheritTarget: defaultNtuser
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: injectToDefaultHive
+  - id: hkcu-desktop-ui
+    description: Desktop UI responsiveness and font smoothing settings excluding personal wallpaper paths.
+    hive: HKCU
+    subKey: 'Control Panel\Desktop'
+    valueNames:
+      - 'UserPreferencesMask'
+      - 'MenuShowDelay'
+      - 'DragFullWindows'
+      - 'FontSmoothing'
+    excludeValuePatterns:
+      - 'WallPaper'
+      - 'TranscodedImageCache*'
+    inheritToDefaultUser: true
+    inheritTarget: defaultNtuser
+    personalPathSanitize: true
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: injectToDefaultHive
+  - id: hkcu-desktop-windowmetrics
+    description: Window minimize/maximize animation preference.
+    hive: HKCU
+    subKey: 'Control Panel\Desktop\WindowMetrics'
+    valueNames:
+      - 'MinAnimate'
+    inheritToDefaultUser: true
+    inheritTarget: defaultNtuser
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: injectToDefaultHive
+  - id: hkcu-explorer-visualeffects
+    description: Visual effects preset preference.
+    hive: HKCU
+    subKey: 'Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects'
+    valueNames:
+      - 'VisualFXSetting'
+    inheritToDefaultUser: true
+    inheritTarget: defaultNtuser
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: injectToDefaultHive
+  - id: hkcu-gamebar
+    description: Windows Game Mode and Game Bar toggle preferences.
+    hive: HKCU
+    subKey: 'Software\Microsoft\GameBar'
+    valueNames:
+      - 'AllowAutoGameMode'
+      - 'AutoGameModeEnabled'
+      - 'UseNexusForGameBarEnabled'
+    inheritToDefaultUser: true
+    inheritTarget: defaultNtuser
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: injectToDefaultHive
+  - id: hkcu-gameconfigstore
+    description: GameDVR and fullscreen optimizations settings.
+    hive: HKCU
+    subKey: 'System\GameConfigStore'
+    valueNames:
+      - 'GameDVR_Enabled'
+      - 'GameDVR_FSEBehaviorMode'
+    inheritToDefaultUser: true
+    inheritTarget: defaultNtuser
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: injectToDefaultHive
+  - id: hkcu-win11-classic-context-menu
+    description: Windows 11 classic right-click context menu CLSID override via Default UsrClass/RunOnce.
+    hive: HKCU
+    subKey: 'Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32'
+    valueNames:
+      - ''
+    inheritToDefaultUser: true
+    inheritTarget: defaultUsrClassOrRunOnce
+    classification: portable
+    containsSecretsRisk: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: injectToDefaultHive
+services:
+  - id: svc-windefend
+    serviceName: 'WinDefend'
+    displayName: 'Microsoft Defender Antivirus Service'
+    captureStartupType: true
+    isProtected: true
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: preserveIntact
+  - id: svc-mpssvc
+    serviceName: 'mpssvc'
+    displayName: 'Windows Defender Firewall'
+    captureStartupType: true
+    isProtected: true
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: preserveIntact
+  - id: svc-bfe
+    serviceName: 'BFE'
+    displayName: 'Base Filtering Engine'
+    captureStartupType: true
+    isProtected: true
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: preserveIntact
+  - id: svc-rpcss
+    serviceName: 'RpcSs'
+    displayName: 'Remote Procedure Call (RPC)'
+    captureStartupType: true
+    isProtected: true
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: preserveIntact
+  - id: svc-samss
+    serviceName: 'SamSs'
+    displayName: 'Security Accounts Manager'
+    captureStartupType: true
+    isProtected: true
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: preserveIntact
+  - id: svc-lsm
+    serviceName: 'LSM'
+    displayName: 'Local Session Manager'
+    captureStartupType: true
+    isProtected: true
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: preserveIntact
+  - id: svc-trustedinstaller
+    serviceName: 'TrustedInstaller'
+    displayName: 'Windows Modules Installer'
+    captureStartupType: true
+    isProtected: true
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: preserveIntact
+  - id: svc-vss
+    serviceName: 'VSS'
+    displayName: 'Volume Shadow Copy'
+    captureStartupType: true
+    isProtected: true
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: preserveIntact
+  - id: svc-cryptsvc
+    serviceName: 'CryptSvc'
+    displayName: 'Cryptographic Services'
+    captureStartupType: true
+    isProtected: true
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: preserveIntact
+  - id: svc-usermanager
+    serviceName: 'UserManager'
+    displayName: 'User Manager'
+    captureStartupType: true
+    isProtected: true
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: preserveIntact
+  - id: svc-diagtrack
+    serviceName: 'DiagTrack'
+    displayName: 'Connected User Experiences and Telemetry'
+    captureStartupType: true
+    isProtected: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+  - id: svc-dmwappushservice
+    serviceName: 'dmwappushservice'
+    displayName: 'Device Management Wireless Application Protocol Push'
+    captureStartupType: true
+    isProtected: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+  - id: svc-sysmain
+    serviceName: 'SysMain'
+    displayName: 'SysMain'
+    captureStartupType: true
+    isProtected: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+  - id: svc-wsearch
+    serviceName: 'WSearch'
+    displayName: 'Windows Search'
+    captureStartupType: true
+    isProtected: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+powerPlans:
+  captureActiveScheme: true
+  exportCustomSchemes: true
+  preserveOnResale: true
+  schemeGuids:
+    - '381b4222-f694-41f0-9685-ff5bb260df2e'
+    - '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
+    - 'e9a42b02-d5df-448d-aa00-03f14749eb61'
+scheduledTasks:
+  - id: non-microsoft-tasks
+    taskPathPattern: '\*'
+    excludeMicrosoft: true
+    auditUserPrincipal: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: pruneUserOwned
+startupEntries:
+  - id: hklm-run
+    hive: HKLM
+    subKey: 'SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: pruneUninstalledAndUserPaths
+  - id: hklm-runonce
+    hive: HKLM
+    subKey: 'SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce'
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: pruneUninstalledAndUserPaths
+  - id: hklm-wow64-run
+    hive: HKLM
+    subKey: 'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: pruneUninstalledAndUserPaths
+  - id: hklm-startup-approved-run
+    hive: HKLM
+    subKey: 'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: pruneUninstalledAndUserPaths
+  - id: hklm-startup-approved-run32
+    hive: HKLM
+    subKey: 'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32'
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: pruneUninstalledAndUserPaths
+  - id: hkcu-run
+    hive: HKCU
+    subKey: 'Software\Microsoft\Windows\CurrentVersion\Run'
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: hkcu-runonce
+    hive: HKCU
+    subKey: 'Software\Microsoft\Windows\CurrentVersion\RunOnce'
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: hkcu-startup-approved-run
+    hive: HKCU
+    subKey: 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: common-startup-folder
+    folderPath: '%PROGRAMDATA%\Microsoft\Windows\Start Menu\Programs\Startup'
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: pruneUninstalledAndUserPaths
+  - id: user-startup-folder
+    folderPath: '%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup'
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+defaultAssociations:
+  exportViaDism: true
+  importViaDismOnResale: true
+  filterRemovedApps: true
+auditRules:
+  scanRegistryKeysForPersonalPaths:
+    - 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
+    - 'HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'
+  scanPathsForPiiAndSecrets:
+    - '%PROGRAMDATA%\Microsoft\Windows\Start Menu\Programs\Startup'
+backupRules:
+  includeInSnapshot: true
+  includeInPersonalClone: true
+  encryptRequired: false
+migrateRules:
+  autoRestore: true
+  crossMachineWarnings:
+    - 'NIC-specific HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\<GUID> settings require hardware NIC GUID remapping on a new PC.'
+    - 'Default app associations (UserChoice/UserChoiceLatest) are SID/timestamp-hashed and UCPD.sys-protected; WinShift migrates them cleanly via DISM OEMDefaultAssociations.xml.'
+    - 'Modern Standby (S0ix) target hardware may ignore legacy S3 .pow sub-settings.'
+sanitizeRules:
+  defaultResaleAction: KeepIntact
+  allowKeepIntactWithoutWarning: true
+  notes: >-
+    Contains strictly allowlisted non-personal HKLM system optimizations and HKCU UI/theme tweaks
+    explicitly projected into C:\Users\Default\NTUSER.DAT (excluding WallPaper and personal paths),
+    while pruning user-owned startup entries and scheduled tasks during Resale handover.

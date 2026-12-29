@@ -1,0 +1,612 @@
+schemaVersion: "1.0"
+id: browsers
+name: Chromium Browsers
+description: >-
+  Multi-profile Chromium browser manifest for Brave, Google Chrome, and Microsoft Edge separating
+  portable bookmarks/preferences/extensions from machine-bound Windows DPAPI v10 and Chromium
+  App-Bound Encryption v20 (APPB/IElevator) stores and personal browsing history/sessions, with
+  clean profile reset on Resale handover.
+category: browser
+detect:
+  paths:
+    - '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data'
+    - '%LOCALAPPDATA%\Google\Chrome\User Data'
+    - '%LOCALAPPDATA%\Microsoft\Edge\User Data'
+  wingetIds:
+    - 'Brave.Brave'
+    - 'Google.Chrome'
+    - 'Microsoft.Edge'
+classification: personal
+apps:
+  - id: brave
+    name: Brave Browser
+    wingetId: 'Brave.Brave'
+    defaultResaleAction: KeepClean
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data'
+      registryKeys:
+        - 'HKLM\SOFTWARE\BraveSoftware'
+        - 'HKCU\Software\BraveSoftware'
+      wingetIds:
+        - 'Brave.Brave'
+    stopProcesses:
+      - 'brave.exe'
+      - 'BraveUpdate.exe'
+    dpapiGuidance: >-
+      Brave Local State, Cookies, Login Data, Web Data, and Secure Preferences are protected by
+      Windows DPAPI v10 / App-Bound Encryption v20 (IElevator) and cannot migrate raw across PCs.
+      Use Brave Sync Chain or native password CSV export into an encrypted bundle, then sign in cleanly.
+    notes: Keep-Clean removes the seller User Data directory so the buyer receives a pristine Brave profile.
+  - id: chrome
+    name: Google Chrome
+    wingetId: 'Google.Chrome'
+    defaultResaleAction: KeepClean
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%LOCALAPPDATA%\Google\Chrome\User Data'
+      registryKeys:
+        - 'HKLM\SOFTWARE\Google\Chrome'
+        - 'HKCU\Software\Google\Chrome'
+      wingetIds:
+        - 'Google.Chrome'
+    stopProcesses:
+      - 'chrome.exe'
+      - 'GoogleUpdate.exe'
+    dpapiGuidance: >-
+      Google Chrome Local State, Cookies, Login Data, Web Data, and Secure Preferences are bound to
+      Windows DPAPI v10 and Chrome App-Bound Encryption v20 (APPB/IElevator). Use Google Sync or
+      Google Password Manager CSV export and re-authenticate on the target PC.
+    notes: Keep-Clean wipes the seller User Data directory and HKCU keys while leaving Chrome cleanly installed.
+  - id: edge
+    name: Microsoft Edge
+    wingetId: 'Microsoft.Edge'
+    defaultResaleAction: KeepClean
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%LOCALAPPDATA%\Microsoft\Edge\User Data'
+      registryKeys:
+        - 'HKLM\SOFTWARE\Microsoft\Edge'
+        - 'HKCU\Software\Microsoft\Edge'
+      wingetIds:
+        - 'Microsoft.Edge'
+    stopProcesses:
+      - 'msedge.exe'
+      - 'MicrosoftEdgeUpdate.exe'
+    dpapiGuidance: >-
+      Microsoft Edge Local State, Cookies, Login Data, Web Data, and Secure Preferences use Windows
+      DPAPI v10 / App-Bound Encryption v20 (IElevator) and cannot be copied raw across PCs. Use
+      Microsoft Edge Sync or Wallet password export and sign in cleanly on the target PC.
+    notes: Keep-Clean resets Edge to a clean first-run state without seller accounts, cookies, or history.
+paths:
+  - id: brave-bookmarks
+    appId: brave
+    description: Brave bookmarks across Default and numbered Profile directories.
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Bookmarks'
+    kind: glob
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: brave-preferences
+    appId: brave
+    description: Brave profile Preferences JSON (contains extension list and signed-in metadata).
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Preferences'
+    kind: glob
+    classification: portable
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: brave-extensions
+    appId: brave
+    description: Brave installed extension manifests and directories across profiles.
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Extensions'
+    kind: glob
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: brave-local-state
+    appId: brave
+    description: Brave Local State containing DPAPI v10 and App-Bound Encryption v20 (APPB) master keys.
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\Local State'
+    kind: file
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Brave Local State stores v10 DPAPI and v20 ABE (APPB/IElevator) keys bound to this machine; use Brave Sync Chain on the new PC.'
+  - id: brave-cookies
+    appId: brave
+    description: Brave profile Network Cookies encrypted with DPAPI v10/v20 ABE.
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Network\Cookies'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Brave session cookies are protected by DPAPI v10/v20 ABE; sign back into websites cleanly on the target PC.'
+  - id: brave-login-data
+    appId: brave
+    description: Brave saved password SQLite databases (Login Data and Login Data For Account).
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Login Data*'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Brave saved passwords in Login Data are DPAPI v10/v20 ABE-bound; migrate via Brave Sync Chain or native CSV export.'
+  - id: brave-web-data
+    appId: brave
+    description: Brave autofill, payment cards, and token tables protected by DPAPI v10/v20.
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Web Data'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Brave Web Data autofill and payment records are DPAPI v10/v20 encrypted; re-enable Brave Sync on the target PC.'
+  - id: brave-secure-preferences
+    appId: brave
+    description: Brave Secure Preferences HMAC-bound to Windows machine and user SID.
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Secure Preferences'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Brave Secure Preferences are machine/SID HMAC-protected and reset automatically if copied across PCs; re-apply protected preferences after sign-in.'
+  - id: brave-history
+    appId: brave
+    description: Brave personal browsing history database across profiles.
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\History'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: brave-sessions
+    appId: brave
+    description: Brave open tab and session restore files across profiles.
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Sessions'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: brave-local-storage
+    appId: brave
+    description: Brave site Local Storage LevelDB directories across profiles.
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Local Storage'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: brave-indexeddb
+    appId: brave
+    description: Brave site IndexedDB storage directories across profiles.
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\IndexedDB'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: brave-local-extension-settings
+    appId: brave
+    description: Brave Local Extension Settings stores (may contain extension tokens or state).
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Local Extension Settings'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: brave-user-data-resale-wipe
+    appId: brave
+    description: Full Brave User Data directory purged completely during Resale handover.
+    path: '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    excludeGlobs:
+      - '*\Cache\**'
+      - '*\Code Cache\**'
+      - '*\GPUCache\**'
+      - '*\Service Worker\CacheStorage\**'
+      - 'GrShaderCache\**'
+      - 'ShaderCache\**'
+      - 'Crashpad\**'
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: chrome-bookmarks
+    appId: chrome
+    description: Google Chrome bookmarks across Default and numbered Profile directories.
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data\*\Bookmarks'
+    kind: glob
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: chrome-preferences
+    appId: chrome
+    description: Google Chrome profile Preferences JSON (contains extension list and account metadata).
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data\*\Preferences'
+    kind: glob
+    classification: portable
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: chrome-extensions
+    appId: chrome
+    description: Google Chrome installed extension manifests and directories across profiles.
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data\*\Extensions'
+    kind: glob
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: chrome-local-state
+    appId: chrome
+    description: Google Chrome Local State containing DPAPI v10 and App-Bound Encryption v20 (APPB) master keys.
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data\Local State'
+    kind: file
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Chrome Local State holds v10 DPAPI and v20 ABE (APPB/IElevator) keys bound to this PC; use Google Sync on the target PC.'
+  - id: chrome-cookies
+    appId: chrome
+    description: Google Chrome profile Network Cookies encrypted with DPAPI v10/v20 ABE.
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data\*\Network\Cookies'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Chrome cookies are protected by DPAPI v10/v20 ABE; sign in cleanly to your accounts on the target PC.'
+  - id: chrome-login-data
+    appId: chrome
+    description: Google Chrome saved password SQLite databases (Login Data and Login Data For Account).
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data\*\Login Data*'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Chrome Login Data passwords are DPAPI v10/v20 ABE-bound; migrate via Google Sync or Password Manager CSV export.'
+  - id: chrome-web-data
+    appId: chrome
+    description: Google Chrome autofill, payment cards, and token tables protected by DPAPI v10/v20.
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data\*\Web Data'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Chrome Web Data autofill and payment records are DPAPI v10/v20 encrypted; sync via your Google Account on the new PC.'
+  - id: chrome-secure-preferences
+    appId: chrome
+    description: Google Chrome Secure Preferences HMAC-bound to Windows machine and user SID.
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data\*\Secure Preferences'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Chrome Secure Preferences are machine/SID HMAC-protected and cannot transfer raw; re-apply protected settings after sign-in.'
+  - id: chrome-history
+    appId: chrome
+    description: Google Chrome personal browsing history database across profiles.
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data\*\History'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: chrome-sessions
+    appId: chrome
+    description: Google Chrome open tab and session restore files across profiles.
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data\*\Sessions'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: chrome-local-storage
+    appId: chrome
+    description: Google Chrome site Local Storage LevelDB directories across profiles.
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data\*\Local Storage'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: chrome-indexeddb
+    appId: chrome
+    description: Google Chrome site IndexedDB storage directories across profiles.
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data\*\IndexedDB'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: chrome-local-extension-settings
+    appId: chrome
+    description: Google Chrome Local Extension Settings stores (may contain extension tokens).
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data\*\Local Extension Settings'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: chrome-user-data-resale-wipe
+    appId: chrome
+    description: Full Google Chrome User Data directory purged completely during Resale handover.
+    path: '%LOCALAPPDATA%\Google\Chrome\User Data'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    excludeGlobs:
+      - '*\Cache\**'
+      - '*\Code Cache\**'
+      - '*\GPUCache\**'
+      - '*\Service Worker\CacheStorage\**'
+      - 'GrShaderCache\**'
+      - 'ShaderCache\**'
+      - 'Crashpad\**'
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: edge-bookmarks
+    appId: edge
+    description: Microsoft Edge bookmarks across Default and numbered Profile directories.
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Bookmarks'
+    kind: glob
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: edge-preferences
+    appId: edge
+    description: Microsoft Edge profile Preferences JSON (contains extension list and account metadata).
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Preferences'
+    kind: glob
+    classification: portable
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: edge-extensions
+    appId: edge
+    description: Microsoft Edge installed extension manifests and directories across profiles.
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Extensions'
+    kind: glob
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: edge-local-state
+    appId: edge
+    description: Microsoft Edge Local State containing DPAPI v10 and App-Bound Encryption v20 (APPB) master keys.
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data\Local State'
+    kind: file
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Edge Local State stores v10 DPAPI and v20 ABE (APPB/IElevator) keys bound to this PC; use Microsoft Edge Sync on the new PC.'
+  - id: edge-cookies
+    appId: edge
+    description: Microsoft Edge profile Network Cookies encrypted with DPAPI v10/v20 ABE.
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Network\Cookies'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Edge cookies are encrypted with DPAPI v10/v20 ABE; sign in cleanly to your accounts on the target PC.'
+  - id: edge-login-data
+    appId: edge
+    description: Microsoft Edge saved password SQLite databases (Login Data and Login Data For Account).
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Login Data*'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Edge Login Data passwords are DPAPI v10/v20 ABE-bound; migrate via Edge Sync or Edge Wallet CSV export.'
+  - id: edge-web-data
+    appId: edge
+    description: Microsoft Edge autofill, payment cards, and token tables protected by DPAPI v10/v20.
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Web Data'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Edge Web Data autofill and payment records are DPAPI v10/v20 encrypted; sync via your Microsoft Account on the target PC.'
+  - id: edge-secure-preferences
+    appId: edge
+    description: Microsoft Edge Secure Preferences HMAC-bound to Windows machine and user SID.
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Secure Preferences'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Edge Secure Preferences are machine/SID HMAC-protected and cannot transfer raw; re-apply protected settings after sign-in.'
+  - id: edge-history
+    appId: edge
+    description: Microsoft Edge personal browsing history database across profiles.
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\History'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: edge-sessions
+    appId: edge
+    description: Microsoft Edge open tab and session restore files across profiles.
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Sessions'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: edge-local-storage
+    appId: edge
+    description: Microsoft Edge site Local Storage LevelDB directories across profiles.
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Local Storage'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: edge-indexeddb
+    appId: edge
+    description: Microsoft Edge site IndexedDB storage directories across profiles.
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\IndexedDB'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: edge-local-extension-settings
+    appId: edge
+    description: Microsoft Edge Local Extension Settings stores (may contain extension tokens).
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Local Extension Settings'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: edge-user-data-resale-wipe
+    appId: edge
+    description: Full Microsoft Edge User Data directory purged completely during Resale handover.
+    path: '%LOCALAPPDATA%\Microsoft\Edge\User Data'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    excludeGlobs:
+      - '*\Cache\**'
+      - '*\Code Cache\**'
+      - '*\GPUCache\**'
+      - '*\Service Worker\CacheStorage\**'
+      - 'GrShaderCache\**'
+      - 'ShaderCache\**'
+      - 'Crashpad\**'
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+registryKeys:
+  - id: brave-hkcu
+    appId: brave
+    description: Per-user Brave Browser HKCU registry state removed on Resale.
+    hive: HKCU
+    subKey: 'Software\BraveSoftware\Brave-Browser'
+    classification: personal
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: chrome-hkcu
+    appId: chrome
+    description: Per-user Google Chrome HKCU registry state removed on Resale.
+    hive: HKCU
+    subKey: 'Software\Google\Chrome'
+    classification: personal
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: edge-hkcu
+    appId: edge
+    description: Per-user Microsoft Edge HKCU registry state removed on Resale.
+    hive: HKCU
+    subKey: 'Software\Microsoft\Edge'
+    classification: personal
+    backupAction: include
+    migrateAction: exclude
+    sanitizeAction: delete
+auditRules:
+  forbiddenPaths:
+    - '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data'
+    - '%LOCALAPPDATA%\Google\Chrome\User Data'
+    - '%LOCALAPPDATA%\Microsoft\Edge\User Data'
+  forbiddenRegistryKeys:
+    - 'HKCU\Software\BraveSoftware\Brave-Browser'
+    - 'HKCU\Software\Google\Chrome'
+    - 'HKCU\Software\Microsoft\Edge'
+backupRules:
+  includeInSnapshot: true
+  includeInPersonalClone: true
+  encryptRequired: true
+  excludeCaches:
+    - '*\Cache\**'
+    - '*\Code Cache\**'
+    - '*\GPUCache\**'
+    - '*\Service Worker\CacheStorage\**'
+    - 'GrShaderCache\**'
+    - 'ShaderCache\**'
+    - 'Crashpad\**'
+migrateRules:
+  autoRestore: true
+  dpapiGuidance: >-
+    Chromium browsers (Brave, Chrome, Edge) encrypt cookies, passwords, payment data, and Local
+    State master keys with Windows DPAPI v10 and App-Bound Encryption v20 (APPB/IElevator). WinShift
+    never attempts ABE bypass; use official Browser Sync or native CSV password export and re-login
+    cleanly on the target PC.
+  crossMachineWarnings:
+    - 'Cookies, saved passwords (Login Data), Web Data, and Local State keys are machine-bound and excluded from raw cross-PC copy.'
+    - 'Secure Preferences are HMAC-bound to the source machine/user SID and will reset if copied verbatim.'
+    - 'Re-enable official browser Sync (Brave Sync Chain, Google Sync, or Edge Sync) to restore passwords and extensions cleanly.'
+sanitizeRules:
+  defaultResaleAction: KeepClean
+  allowKeepIntactWithoutWarning: false
+  stopProcesses:
+    - 'brave.exe'
+    - 'chrome.exe'
+    - 'msedge.exe'
+  verifyAbsentOnAudit:
+    - '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data'
+    - '%LOCALAPPDATA%\Google\Chrome\User Data'
+    - '%LOCALAPPDATA%\Microsoft\Edge\User Data'
+  notes: >-
+    Terminates all browser processes and deletes the entire seller User Data directories and HKCU
+    browser keys so the buyer inherits pristine factory-clean browsers with zero cookies, history,
+    or signed-in sessions.

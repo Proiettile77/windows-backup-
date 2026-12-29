@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: Proiettile77.WinShift
+PackageVersion: __VERSION__
+PackageLocale: en-US
+Publisher: Proiettile77
+PublisherUrl: https://github.com/Proiettile77/windows-backup-
+PublisherSupportUrl: https://github.com/Proiettile77/windows-backup-/issues
+PackageName: WinShift
+PackageUrl: https://github.com/Proiettile77/windows-backup-
+License: MIT
+LicenseUrl: https://github.com/Proiettile77/windows-backup-/blob/main/LICENSE
+ShortDescription: Open-source Windows 10/11 Full Snapshot & Revert, Encrypted Personal Clone Migration, and Sanitized Resale Handover tool.
+Description: >-
+  WinShift is an Engine-First Windows 10/11 power-user lifecycle tool (CLI + Dark Desktop GUI)
+  providing authenticated Argon2id + AES-256-GCM encrypted backups, cross-PC personal clone migration
+  with honest Windows DPAPI classification, Clean-Profile Inheritance Resale Handover (preserving
+  Windows tweaks, Windhawk, and chosen apps while destroying personal data and Antigravity artifacts),
+  and automated Post-Sanitize Forensic Privacy Auditing.
+Tags:
+  - windows
+  - backup
+  - migration
+  - resale
+  - windhawk
+  - privacy
+  - encryption
+  - cli
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

@@ -1,0 +1,779 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Proiettile77/windows-backup-/main/schemas/manifest.schema.json",
+  "title": "WinShift Community Manifest Schema",
+  "description": "Strict JSON Schema Draft 2020-12 contract validating declarative WinShift Windows 10/11 application and system manifests.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "description",
+    "category",
+    "detect",
+    "classification",
+    "paths",
+    "registryKeys",
+    "backupRules",
+    "migrateRules",
+    "sanitizeRules"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "Manifest schema contract version."
+    },
+    "id": {
+      "$ref": "#/$defs/Slug",
+      "description": "Unique kebab-case manifest identifier."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048
+    },
+    "category": {
+      "$ref": "#/$defs/ManifestCategory"
+    },
+    "detect": {
+      "$ref": "#/$defs/ManifestDetectRule"
+    },
+    "classification": {
+      "$ref": "#/$defs/DataClassification",
+      "description": "Default data classification inherited by rules without an explicit override."
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ManifestPathRule"
+      }
+    },
+    "registryKeys": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ManifestRegistryRule"
+      }
+    },
+    "backupRules": {
+      "$ref": "#/$defs/ManifestBackupRules"
+    },
+    "migrateRules": {
+      "$ref": "#/$defs/ManifestMigrateRules"
+    },
+    "sanitizeRules": {
+      "$ref": "#/$defs/ManifestSanitizeRules"
+    },
+    "apps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/ManifestAppDefinition"
+      },
+      "description": "Optional sub-application definitions for multi-app manifests (e.g., browsers, gaming-comms, dev-tools)."
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ManifestServiceRule"
+      }
+    },
+    "powerPlans": {
+      "$ref": "#/$defs/ManifestPowerPlanRules"
+    },
+    "scheduledTasks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ManifestScheduledTaskRule"
+      }
+    },
+    "startupEntries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ManifestStartupRule"
+      }
+    },
+    "defaultAssociations": {
+      "$ref": "#/$defs/ManifestDefaultAssociationsRules"
+    },
+    "auditRules": {
+      "$ref": "#/$defs/ManifestAuditRules"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "classification": { "const": "dpapi" }
+        },
+        "required": ["classification"]
+      },
+      "then": {
+        "properties": {
+          "migrateRules": {
+            "required": ["dpapiGuidance"],
+            "properties": {
+              "dpapiGuidance": { "type": "string", "minLength": 10, "pattern": "\\S" }
+            }
+          },
+          "paths": {
+            "items": {
+              "if": {
+                "not": { "required": ["classification"] }
+              },
+              "then": {
+                "required": ["migrateAction", "sanitizeAction"],
+                "properties": {
+                  "migrateAction": { "enum": ["skipDpapiWithGuidance", "exclude"] },
+                  "sanitizeAction": { "const": "delete" }
+                }
+              }
+            }
+          },
+          "registryKeys": {
+            "items": {
+              "if": {
+                "not": { "required": ["classification"] }
+              },
+              "then": {
+                "required": ["migrateAction", "sanitizeAction"],
+                "properties": {
+                  "migrateAction": { "enum": ["skipDpapiWithGuidance", "exclude"] },
+                  "sanitizeAction": { "const": "delete" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "properties": { "classification": { "enum": ["dpapi", "personal"] } },
+            "required": ["classification"]
+          },
+          {
+            "properties": {
+              "paths": {
+                "contains": {
+                  "anyOf": [
+                    {
+                      "properties": { "classification": { "enum": ["dpapi", "personal"] } },
+                      "required": ["classification"]
+                    },
+                    {
+                      "properties": { "containsSecretsRisk": { "const": true } },
+                      "required": ["containsSecretsRisk"]
+                    }
+                  ]
+                }
+              }
+            },
+            "required": ["paths"]
+          },
+          {
+            "properties": {
+              "registryKeys": {
+                "contains": {
+                  "anyOf": [
+                    {
+                      "properties": { "classification": { "enum": ["dpapi", "personal"] } },
+                      "required": ["classification"]
+                    },
+                    {
+                      "properties": { "containsSecretsRisk": { "const": true } },
+                      "required": ["containsSecretsRisk"]
+                    }
+                  ]
+                }
+              }
+            },
+            "required": ["registryKeys"]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "backupRules": {
+            "properties": { "encryptRequired": { "const": true } },
+            "required": ["encryptRequired"]
+          },
+          "sanitizeRules": {
+            "properties": { "allowKeepIntactWithoutWarning": { "const": false } }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "classification": { "enum": ["dpapi", "personal"] } },
+        "required": ["classification"]
+      },
+      "then": {
+        "properties": {
+          "registryKeys": {
+            "items": {
+              "if": {
+                "anyOf": [
+                  {
+                    "properties": { "inheritToDefaultUser": { "const": true } },
+                    "required": ["inheritToDefaultUser"]
+                  },
+                  {
+                    "properties": { "sanitizeAction": { "const": "injectToDefaultHive" } },
+                    "required": ["sanitizeAction"]
+                  }
+                ]
+              },
+              "then": {
+                "required": ["classification"],
+                "properties": { "classification": { "const": "portable" } }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false,
+  "$defs": {
+    "Slug": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "DataClassification": {
+      "type": "string",
+      "enum": ["portable", "dpapi", "personal"]
+    },
+    "ManifestCategory": {
+      "type": "string",
+      "enum": [
+        "system",
+        "customization",
+        "ai-ecosystem",
+        "browser",
+        "gaming-comms",
+        "dev-tools",
+        "custom"
+      ]
+    },
+    "ResalePolicyChoice": {
+      "type": "string",
+      "enum": ["KeepClean", "UninstallCompletely", "KeepIntact"]
+    },
+    "WindowsPathOrGlob": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 512,
+      "pattern": "^(?:%[A-Za-z0-9_()]+%(?:\\\\[^\\\\<>:\"|/\\x00-\\x1F\\x7F]+)*\\\\?|[A-Za-z]:\\\\(?:[^\\\\<>:\"|/\\x00-\\x1F\\x7F]+(?:\\\\[^\\\\<>:\"|/\\x00-\\x1F\\x7F]+)*\\\\?)?|\\\\\\\\[^\\\\/:*?\"<>|\\x00-\\x1F\\x7F]+\\\\[^\\\\/:*?\"<>|\\x00-\\x1F\\x7F]+(?:\\\\[^\\\\<>:\"|/\\x00-\\x1F\\x7F]+)*\\\\?)$",
+      "not": {
+        "anyOf": [
+          {
+            "pattern": "(?:^|\\\\)\\.\\.(?:\\\\|$)|[ .](?:\\\\|$)"
+          },
+          {
+            "pattern": "(?:^|\\\\)(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][1-9\\u00B9\\u00B2\\u00B3]|[Ll][Pp][Tt][1-9\\u00B9\\u00B2\\u00B3]) *(?:\\.[^\\\\]*)?(?:\\\\|$)"
+          }
+        ]
+      }
+    },
+    "FullRegistryPath": {
+      "type": "string",
+      "minLength": 6,
+      "maxLength": 512,
+      "pattern": "^(?:HKLM|HKCU|HKU|HKCR)\\\\[A-Za-z0-9_ .{}\\-\\(\\)\\[\\]\\\\/+*:]+$",
+      "not": {
+        "pattern": "\\\\\\\\|\\\\$|(?:^|\\\\)\\.\\.(?:\\\\|$)"
+      }
+    },
+    "RegistrySubKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?![Hh][Kk](?:[Ll][Mm]|[Cc][Uu]|[Uu]|[Cc][Rr]|[Cc][Cc])(?:\\\\|$)|[Hh][Kk][Ee][Yy]_|\\\\)[A-Za-z0-9_ .{}\\-\\(\\)\\[\\]\\\\/+*:]+$",
+      "not": {
+        "pattern": "\\\\\\\\|\\\\$|(?:^|\\\\)\\.\\.(?:\\\\|$)"
+      }
+    },
+    "WinGetId": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]+\\.[A-Za-z0-9][A-Za-z0-9._-]+$"
+    },
+    "ServiceName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9_.\\- ]+$"
+    },
+    "ProcessName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9_.\\- ]+(?:\\.exe)?$"
+    },
+    "Guid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "ManifestDetectRule": {
+      "type": "object",
+      "properties": {
+        "alwaysPresent": { "type": "boolean" },
+        "paths": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/WindowsPathOrGlob" },
+          "uniqueItems": true
+        },
+        "registryKeys": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FullRegistryPath" },
+          "uniqueItems": true
+        },
+        "wingetIds": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/WinGetId" },
+          "uniqueItems": true
+        },
+        "appxPackages": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9.*_\\-]+$"
+          },
+          "uniqueItems": true
+        },
+        "services": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ServiceName" },
+          "uniqueItems": true
+        }
+      },
+      "anyOf": [
+        { "properties": { "alwaysPresent": { "const": true } }, "required": ["alwaysPresent"] },
+        { "properties": { "paths": { "minItems": 1 } }, "required": ["paths"] },
+        { "properties": { "registryKeys": { "minItems": 1 } }, "required": ["registryKeys"] },
+        { "properties": { "wingetIds": { "minItems": 1 } }, "required": ["wingetIds"] },
+        { "properties": { "appxPackages": { "minItems": 1 } }, "required": ["appxPackages"] },
+        { "properties": { "services": { "minItems": 1 } }, "required": ["services"] }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ManifestPathRule": {
+      "type": "object",
+      "required": ["id", "path", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Slug" },
+        "appId": { "$ref": "#/$defs/Slug" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "path": { "$ref": "#/$defs/WindowsPathOrGlob" },
+        "kind": { "type": "string", "enum": ["file", "directory", "glob"] },
+        "classification": { "$ref": "#/$defs/DataClassification" },
+        "excludeGlobs": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "uniqueItems": true
+        },
+        "optional": { "type": "boolean", "default": true },
+        "containsSecretsRisk": { "type": "boolean", "default": false },
+        "personalPathSanitize": { "type": "boolean", "default": false },
+        "backupAction": { "type": "string", "enum": ["include", "exclude"] },
+        "migrateAction": { "type": "string", "enum": ["copy", "skipDpapiWithGuidance", "exclude"] },
+        "sanitizeAction": {
+          "type": "string",
+          "enum": ["delete", "preserveClean", "preserveIntact", "scrubPersonalPaths"]
+        },
+        "dpapiGuidance": { "type": "string", "minLength": 10, "maxLength": 1024, "pattern": "\\S" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "classification": { "const": "dpapi" } },
+            "required": ["classification"]
+          },
+          "then": {
+            "required": ["migrateAction", "sanitizeAction"],
+            "properties": {
+              "migrateAction": { "enum": ["skipDpapiWithGuidance", "exclude"] },
+              "sanitizeAction": { "const": "delete" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "migrateAction": { "const": "skipDpapiWithGuidance" } },
+            "required": ["migrateAction"]
+          },
+          "then": {
+            "required": ["dpapiGuidance"],
+            "properties": { "dpapiGuidance": { "type": "string", "minLength": 10, "pattern": "\\S" } }
+          }
+        },
+        {
+          "if": {
+            "properties": { "kind": { "enum": ["file", "directory"] } },
+            "required": ["kind"]
+          },
+          "then": {
+            "properties": { "path": { "not": { "pattern": "[*?]" } } }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ManifestRegistryRule": {
+      "type": "object",
+      "required": ["id", "hive", "subKey"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Slug" },
+        "appId": { "$ref": "#/$defs/Slug" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "hive": { "type": "string", "enum": ["HKLM", "HKCU"] },
+        "subKey": { "$ref": "#/$defs/RegistrySubKey" },
+        "valueNames": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 256 },
+          "uniqueItems": true
+        },
+        "excludeValuePatterns": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "uniqueItems": true
+        },
+        "inheritToDefaultUser": { "type": "boolean", "default": false },
+        "inheritTarget": {
+          "type": "string",
+          "enum": ["defaultNtuser", "defaultUsrClassOrRunOnce"]
+        },
+        "personalPathSanitize": { "type": "boolean", "default": false },
+        "containsSecretsRisk": { "type": "boolean", "default": false },
+        "optional": { "type": "boolean", "default": true },
+        "classification": { "$ref": "#/$defs/DataClassification" },
+        "backupAction": { "type": "string", "enum": ["include", "exclude"] },
+        "migrateAction": { "type": "string", "enum": ["copy", "skipDpapiWithGuidance", "exclude"] },
+        "sanitizeAction": {
+          "type": "string",
+          "enum": ["delete", "preserveClean", "preserveIntact", "scrubPersonalPaths", "injectToDefaultHive"]
+        },
+        "dpapiGuidance": { "type": "string", "minLength": 10, "maxLength": 1024, "pattern": "\\S" }
+      },
+      "dependentRequired": {
+        "inheritTarget": ["inheritToDefaultUser"]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "classification": { "const": "dpapi" } },
+            "required": ["classification"]
+          },
+          "then": {
+            "required": ["migrateAction", "sanitizeAction"],
+            "properties": {
+              "migrateAction": { "enum": ["skipDpapiWithGuidance", "exclude"] },
+              "sanitizeAction": { "const": "delete" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "migrateAction": { "const": "skipDpapiWithGuidance" } },
+            "required": ["migrateAction"]
+          },
+          "then": {
+            "required": ["dpapiGuidance"],
+            "properties": { "dpapiGuidance": { "type": "string", "minLength": 10, "pattern": "\\S" } }
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "properties": { "inheritToDefaultUser": { "const": true } },
+                "required": ["inheritToDefaultUser"]
+              },
+              {
+                "properties": { "sanitizeAction": { "const": "injectToDefaultHive" } },
+                "required": ["sanitizeAction"]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "hive": { "const": "HKCU" },
+              "classification": { "const": "portable" },
+              "containsSecretsRisk": { "const": false }
+            }
+          }
+        },
+        {
+          "if": { "required": ["inheritTarget"] },
+          "then": { "properties": { "inheritToDefaultUser": { "const": true } } }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ManifestBackupRules": {
+      "type": "object",
+      "required": ["includeInSnapshot", "includeInPersonalClone", "encryptRequired"],
+      "properties": {
+        "includeInSnapshot": { "type": "boolean" },
+        "includeInPersonalClone": { "type": "boolean" },
+        "encryptRequired": { "type": "boolean" },
+        "excludeCaches": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "uniqueItems": true
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "ManifestMigrateRules": {
+      "type": "object",
+      "required": ["autoRestore"],
+      "properties": {
+        "autoRestore": { "type": "boolean" },
+        "wingetId": { "$ref": "#/$defs/WinGetId" },
+        "dpapiGuidance": { "type": "string", "minLength": 10, "maxLength": 2048, "pattern": "\\S" },
+        "crossMachineWarnings": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "uniqueItems": true
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "ManifestSanitizeRules": {
+      "type": "object",
+      "required": ["defaultResaleAction"],
+      "properties": {
+        "defaultResaleAction": { "$ref": "#/$defs/ResalePolicyChoice" },
+        "allowKeepIntactWithoutWarning": { "type": "boolean", "default": false },
+        "stopProcesses": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ProcessName" },
+          "uniqueItems": true
+        },
+        "stopServicesDuringModify": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ServiceName" },
+          "uniqueItems": true
+        },
+        "stopAndDeleteServicesOnUninstall": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ServiceName" },
+          "uniqueItems": true
+        },
+        "removeAppxPatternsOnUninstall": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 2, "maxLength": 256 },
+          "uniqueItems": true
+        },
+        "verifyAbsentOnAudit": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/WindowsPathOrGlob" },
+          "uniqueItems": true
+        },
+        "notes": { "type": "string", "minLength": 1, "maxLength": 2048 }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "allowKeepIntactWithoutWarning": { "const": true } },
+            "required": ["allowKeepIntactWithoutWarning"]
+          },
+          "then": { "required": ["notes"] }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ManifestAppDefinition": {
+      "type": "object",
+      "required": ["id", "name", "defaultResaleAction"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Slug" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "detect": { "$ref": "#/$defs/ManifestDetectRule" },
+        "wingetId": { "$ref": "#/$defs/WinGetId" },
+        "defaultResaleAction": { "$ref": "#/$defs/ResalePolicyChoice" },
+        "allowKeepIntactWithoutWarning": { "type": "boolean", "default": false },
+        "stopProcesses": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ProcessName" },
+          "uniqueItems": true
+        },
+        "stopAndDeleteServicesOnUninstall": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ServiceName" },
+          "uniqueItems": true
+        },
+        "removeAppxPatternsOnUninstall": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 2, "maxLength": 256 },
+          "uniqueItems": true
+        },
+        "dpapiGuidance": { "type": "string", "minLength": 10, "maxLength": 1024, "pattern": "\\S" },
+        "notes": { "type": "string", "minLength": 1, "maxLength": 1024 }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "allowKeepIntactWithoutWarning": { "const": true } },
+            "required": ["allowKeepIntactWithoutWarning"]
+          },
+          "then": { "required": ["notes"] }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ManifestServiceRule": {
+      "type": "object",
+      "required": ["id", "serviceName"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Slug" },
+        "appId": { "$ref": "#/$defs/Slug" },
+        "serviceName": { "$ref": "#/$defs/ServiceName" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "captureStartupType": { "type": "boolean", "default": true },
+        "isProtected": { "type": "boolean", "default": false },
+        "backupAction": { "type": "string", "enum": ["include", "exclude"] },
+        "migrateAction": { "type": "string", "enum": ["copy", "exclude"] },
+        "sanitizeAction": {
+          "type": "string",
+          "enum": ["preserveIntact", "stopAndDeleteOnUninstall", "resetToDefault"]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "isProtected": { "const": true } },
+            "required": ["isProtected"]
+          },
+          "then": {
+            "properties": { "sanitizeAction": { "enum": ["preserveIntact", "resetToDefault"] } }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ManifestPowerPlanRules": {
+      "type": "object",
+      "required": ["captureActiveScheme", "exportCustomSchemes", "preserveOnResale"],
+      "properties": {
+        "captureActiveScheme": { "type": "boolean" },
+        "exportCustomSchemes": { "type": "boolean" },
+        "preserveOnResale": { "type": "boolean" },
+        "schemeGuids": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Guid" },
+          "uniqueItems": true
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "ManifestScheduledTaskRule": {
+      "type": "object",
+      "required": ["id", "taskPathPattern"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Slug" },
+        "appId": { "$ref": "#/$defs/Slug" },
+        "taskPathPattern": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 512,
+          "pattern": "^\\\\[^<>:\"|?\\x00-\\x1F\\x7F]+$",
+          "not": {
+            "pattern": "(?:^|\\\\)\\.\\.(?:\\\\|$)|\\\\\\\\"
+          }
+        },
+        "excludeMicrosoft": { "type": "boolean", "default": true },
+        "auditUserPrincipal": { "type": "boolean", "default": true },
+        "backupAction": { "type": "string", "enum": ["include", "exclude"] },
+        "migrateAction": { "type": "string", "enum": ["copy", "exclude"] },
+        "sanitizeAction": {
+          "type": "string",
+          "enum": ["preserveIntact", "pruneUserOwned", "delete"]
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "ManifestStartupRule": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Slug" },
+        "appId": { "$ref": "#/$defs/Slug" },
+        "hive": { "type": "string", "enum": ["HKLM", "HKCU"] },
+        "subKey": { "$ref": "#/$defs/RegistrySubKey" },
+        "folderPath": { "$ref": "#/$defs/WindowsPathOrGlob" },
+        "backupAction": { "type": "string", "enum": ["include", "exclude"] },
+        "migrateAction": { "type": "string", "enum": ["copy", "exclude"] },
+        "sanitizeAction": {
+          "type": "string",
+          "enum": ["preserveIntact", "pruneUninstalledAndUserPaths", "delete"]
+        }
+      },
+      "dependentRequired": {
+        "hive": ["subKey"],
+        "subKey": ["hive"]
+      },
+      "oneOf": [
+        { "required": ["hive", "subKey"], "not": { "required": ["folderPath"] } },
+        { "required": ["folderPath"], "not": { "anyOf": [{ "required": ["hive"] }, { "required": ["subKey"] }] } }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ManifestDefaultAssociationsRules": {
+      "type": "object",
+      "required": ["exportViaDism", "importViaDismOnResale"],
+      "properties": {
+        "exportViaDism": { "type": "boolean" },
+        "importViaDismOnResale": { "type": "boolean" },
+        "filterRemovedApps": { "type": "boolean", "default": true }
+      },
+      "unevaluatedProperties": false
+    },
+    "ManifestAuditRules": {
+      "type": "object",
+      "properties": {
+        "forbiddenPaths": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/WindowsPathOrGlob" },
+          "uniqueItems": true
+        },
+        "forbiddenRegistryKeys": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FullRegistryPath" },
+          "uniqueItems": true
+        },
+        "scanPathsForPiiAndSecrets": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/WindowsPathOrGlob" },
+          "uniqueItems": true
+        },
+        "scanRegistryKeysForPersonalPaths": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FullRegistryPath" },
+          "uniqueItems": true
+        },
+        "customSecretPatterns": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "uniqueItems": true
+        }
+      },
+      "unevaluatedProperties": false
+    }
+  }
+}

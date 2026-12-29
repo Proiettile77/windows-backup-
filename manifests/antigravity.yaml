@@ -1,0 +1,426 @@
+schemaVersion: "1.0"
+id: antigravity
+name: Google Antigravity
+description: >-
+  Complete Google Antigravity and .gemini ecosystem manifest separating reusable portable
+  configurations (skills, rules, plugins, hooks, MCP configs, editor settings) from encrypted
+  personal conversations/brain artifacts and machine-bound DPAPI/OAuth authentication tokens,
+  with complete irreversible purge on Resale handover.
+category: ai-ecosystem
+detect:
+  paths:
+    - '%USERPROFILE%\.gemini\antigravity'
+    - '%USERPROFILE%\.gemini\config'
+    - '%USERPROFILE%\.gemini\antigravity-cli'
+    - '%USERPROFILE%\.antigravity'
+    - '%APPDATA%\Antigravity'
+    - '%APPDATA%\Antigravity IDE'
+    - '%LOCALAPPDATA%\Programs\Antigravity'
+classification: personal
+paths:
+  - id: gemini-config-json
+    description: Reusable Antigravity global configuration file.
+    path: '%USERPROFILE%\.gemini\config\config.json'
+    kind: file
+    classification: portable
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: gemini-skills
+    description: Reusable custom Antigravity skills directory.
+    path: '%USERPROFILE%\.gemini\config\skills'
+    kind: directory
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: gemini-plugins
+    description: Installed Antigravity plugins directory (may reference credentials or tokens).
+    path: '%USERPROFILE%\.gemini\config\plugins'
+    kind: directory
+    classification: portable
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: gemini-rules
+    description: Reusable global Antigravity rules directory.
+    path: '%USERPROFILE%\.gemini\config\rules'
+    kind: directory
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: gemini-global-md
+    description: Global GEMINI.md instruction prompt file.
+    path: '%USERPROFILE%\.gemini\GEMINI.md'
+    kind: file
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: gemini-agents-md
+    description: Global AGENTS.md instruction prompt file.
+    path: '%USERPROFILE%\.gemini\AGENTS.md'
+    kind: file
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: gemini-hooks-json
+    description: Antigravity lifecycle hooks definition.
+    path: '%USERPROFILE%\.gemini\config\hooks.json'
+    kind: file
+    classification: portable
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: gemini-mcp-config
+    description: Primary MCP server definitions (may include API keys in env blocks; always encrypted).
+    path: '%USERPROFILE%\.gemini\config\mcp_config.json'
+    kind: file
+    classification: portable
+    containsSecretsRisk: true
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: gemini-legacy-mcp-config
+    description: Legacy Antigravity MCP configuration file (may contain env secrets; always encrypted).
+    path: '%USERPROFILE%\.gemini\antigravity\mcp_config.json'
+    kind: file
+    classification: portable
+    containsSecretsRisk: true
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: gemini-skills-index-json
+    description: Antigravity skills registry index file.
+    path: '%USERPROFILE%\.gemini\config\skills.json'
+    kind: file
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: gemini-plugins-index-json
+    description: Antigravity plugins registry index file.
+    path: '%USERPROFILE%\.gemini\config\plugins.json'
+    kind: file
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-cli-skills
+    description: Antigravity CLI custom skills directory.
+    path: '%USERPROFILE%\.gemini\antigravity-cli\skills'
+    kind: directory
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-extensions
+    description: Antigravity editor extensions folder.
+    path: '%USERPROFILE%\.antigravity\extensions'
+    kind: directory
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-ide-extensions
+    description: Antigravity IDE extensions folder.
+    path: '%USERPROFILE%\.antigravity-ide\extensions'
+    kind: directory
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-user-settings
+    description: Antigravity desktop editor User settings.json across standard and IDE variants.
+    path: '%APPDATA%\Antigravity*\User\settings.json'
+    kind: glob
+    classification: portable
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-user-keybindings
+    description: Antigravity desktop editor custom keybindings.json.
+    path: '%APPDATA%\Antigravity*\User\keybindings.json'
+    kind: glob
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-user-snippets
+    description: Antigravity desktop editor custom snippets directory.
+    path: '%APPDATA%\Antigravity*\User\snippets'
+    kind: glob
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-brain
+    description: Personal Antigravity brain artifacts, plans, and conversation outputs.
+    path: '%USERPROFILE%\.gemini\antigravity\brain'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-conversations
+    description: Personal Antigravity conversation transcripts.
+    path: '%USERPROFILE%\.gemini\antigravity\conversations'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-conversation-summaries
+    description: Personal Antigravity conversation summary SQLite database and WAL/SHM journals.
+    path: '%USERPROFILE%\.gemini\antigravity\conversation_summaries.db*'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-implicit
+    description: Implicit personal context cache for Antigravity sessions.
+    path: '%USERPROFILE%\.gemini\antigravity\implicit'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-knowledge
+    description: Personal Antigravity knowledge base items.
+    path: '%USERPROFILE%\.gemini\antigravity\knowledge'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-annotations
+    description: Personal Antigravity workspace annotations.
+    path: '%USERPROFILE%\.gemini\antigravity\annotations'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-browser-recordings
+    description: Personal Antigravity browser agent recordings.
+    path: '%USERPROFILE%\.gemini\antigravity\browser_recordings'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-code-tracker
+    description: Personal Antigravity code tracker history.
+    path: '%USERPROFILE%\.gemini\antigravity\code_tracker'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-cli-conversations
+    description: Personal Antigravity CLI conversation history.
+    path: '%USERPROFILE%\.gemini\antigravity-cli\conversations'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-cli-brain
+    description: Personal Antigravity CLI brain artifacts.
+    path: '%USERPROFILE%\.gemini\antigravity-cli\brain'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: antigravity-cli-implicit
+    description: Personal Antigravity CLI implicit context store.
+    path: '%USERPROFILE%\.gemini\antigravity-cli\implicit'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: gemini-legacy-settings
+    description: Legacy Gemini CLI settings.json file.
+    path: '%USERPROFILE%\.gemini\settings.json'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: mcp-oauth-tokens
+    description: Machine/session-bound MCP server OAuth token cache.
+    path: '%USERPROFILE%\.gemini\antigravity\mcp_oauth_tokens.json'
+    kind: file
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Re-consent and sign in to remote MCP OAuth servers inside Antigravity on the target PC.'
+  - id: gemini-oauth-creds
+    description: Active Google OAuth refresh/access credentials (never migrated raw; purged on Resale).
+    path: '%USERPROFILE%\.gemini\oauth_creds.json'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: gemini-google-accounts
+    description: Cached Google account identities (purged on Resale).
+    path: '%USERPROFILE%\.gemini\google_accounts.json'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: antigravity-local-state
+    description: Electron Local State containing User-DPAPI os_crypt master key.
+    path: '%APPDATA%\Antigravity*\Local State'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Electron Local State User-DPAPI key cannot decrypt on another PC; sign in cleanly after launching Antigravity.'
+  - id: antigravity-network-cookies
+    description: Electron network session cookies encrypted with Windows DPAPI safeStorage.
+    path: '%APPDATA%\Antigravity*\Network\Cookies'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Electron session cookies are protected by Windows DPAPI safeStorage; sign in again on the target PC.'
+  - id: antigravity-state-vscdb
+    description: Electron globalStorage state.vscdb containing DPAPI-encrypted secret:// entries.
+    path: '%APPDATA%\Antigravity*\User\globalStorage\state.vscdb'
+    kind: glob
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Electron state.vscdb secret:// entries are DPAPI-bound to the source machine; re-authenticate extensions on the new PC.'
+  - id: antigravity-session-storage
+    description: Electron Session Storage containing transient account state.
+    path: '%APPDATA%\Antigravity*\Session Storage'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: antigravity-local-storage
+    description: Electron Local Storage containing transient account/session tokens.
+    path: '%APPDATA%\Antigravity*\Local Storage'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: gemini-tmp-cache
+    description: Disposable Gemini/Antigravity temporary cache directory.
+    path: '%USERPROFILE%\.gemini\tmp'
+    kind: directory
+    classification: personal
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: gemini-backup-cache
+    description: Disposable Antigravity automatic backup cache directory.
+    path: '%USERPROFILE%\.gemini\antigravity-backup'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: gemini-ide-cache
+    description: Disposable Antigravity IDE local runtime cache directory.
+    path: '%USERPROFILE%\.gemini\antigravity-ide'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+registryKeys: []
+auditRules:
+  forbiddenPaths:
+    - '%USERPROFILE%\.gemini'
+    - '%USERPROFILE%\.antigravity'
+    - '%USERPROFILE%\.antigravity-ide'
+    - '%APPDATA%\Antigravity'
+    - '%APPDATA%\Antigravity IDE'
+  scanPathsForPiiAndSecrets:
+    - '%USERPROFILE%\.gemini\config\mcp_config.json'
+    - '%USERPROFILE%\.gemini\antigravity\mcp_config.json'
+    - '%USERPROFILE%\.gemini\antigravity\mcp_oauth_tokens.json'
+    - '%USERPROFILE%\.gemini\oauth_creds.json'
+  customSecretPatterns:
+    - '\bAIza[0-9A-Za-z_-]{35}\b'
+backupRules:
+  includeInSnapshot: true
+  includeInPersonalClone: true
+  encryptRequired: true
+  excludeCaches:
+    - 'tmp\**'
+    - 'antigravity-backup\**'
+    - 'Cache\**'
+    - 'Code Cache\**'
+    - 'GPUCache\**'
+    - 'Crashpad\**'
+migrateRules:
+  autoRestore: true
+  dpapiGuidance: >-
+    Launch Google Antigravity on the target PC after restoring skills, rules, plugins, MCP configs,
+    and encrypted brain/ conversations; sign in with your Google Account and re-consent remote MCP
+    OAuth servers.
+  crossMachineWarnings:
+    - 'Review mcp_config.json env blocks for machine-specific paths or API keys after migration.'
+    - 'Custom skills/ and plugins/ are copied verbatim; re-authenticate any connected OAuth plugins on the target PC.'
+    - 'Electron DPAPI Local State, Cookies, and state.vscdb secrets are excluded and require a clean sign-in.'
+sanitizeRules:
+  defaultResaleAction: UninstallCompletely
+  allowKeepIntactWithoutWarning: false
+  stopProcesses:
+    - 'Antigravity.exe'
+    - 'Antigravity IDE.exe'
+    - 'agy.exe'
+  verifyAbsentOnAudit:
+    - '%USERPROFILE%\.gemini'
+    - '%USERPROFILE%\.antigravity'
+    - '%USERPROFILE%\.antigravity-ide'
+    - '%APPDATA%\Antigravity'
+    - '%APPDATA%\Antigravity IDE'
+  notes: >-
+    Permanently removes the entire .gemini/ and Antigravity/ user directories, conversations, brain
+    artifacts, MCP credentials, and OAuth tokens on Resale handover.

@@ -1,0 +1,186 @@
+schemaVersion: "1.0"
+id: windhawk
+name: Windhawk
+description: >-
+  Windhawk Windows customization marketplace, compiled mods, mod source code, writable mod data,
+  HKLM/HKCU configuration registry keys, and the Windhawk system service. Excludes OS-build-specific
+  PDB symbol caches and scrubs personal user profile paths during Resale handover.
+category: customization
+detect:
+  paths:
+    - 'C:\ProgramData\Windhawk'
+    - '%PROGRAMFILES%\Windhawk\windhawk.exe'
+  registryKeys:
+    - 'HKLM\SOFTWARE\Windhawk'
+  wingetIds:
+    - 'RamenSoftware.Windhawk'
+  services:
+    - 'Windhawk'
+classification: portable
+paths:
+  - id: engine-ini
+    description: Windhawk engine core configuration file (portable mode, storage paths).
+    path: 'C:\ProgramData\Windhawk\engine.ini'
+    kind: file
+    classification: portable
+    optional: true
+    containsSecretsRisk: false
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveClean
+  - id: engine-mods
+    description: Compiled Windhawk engine mod DLL binaries.
+    path: 'C:\ProgramData\Windhawk\Engine\Mods'
+    kind: directory
+    classification: portable
+    containsSecretsRisk: false
+    personalPathSanitize: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveClean
+  - id: mods-source
+    description: Installed Windhawk mod C++ source files enabling recompilation on target OS builds.
+    path: 'C:\ProgramData\Windhawk\ModsSource'
+    kind: directory
+    classification: portable
+    containsSecretsRisk: false
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: scrubPersonalPaths
+  - id: mods-writable
+    description: Per-mod writable runtime configuration excluding PDB symbol caches.
+    path: 'C:\ProgramData\Windhawk\Engine\ModsWritable'
+    kind: directory
+    classification: portable
+    excludeGlobs:
+      - '*\SymbolCache\**'
+      - '**\*.pdb'
+    containsSecretsRisk: false
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: scrubPersonalPaths
+  - id: engine-symbols-cache
+    description: OS-build-specific Microsoft symbol cache (rebuilt automatically on target Windows build).
+    path: 'C:\ProgramData\Windhawk\Engine\Symbols'
+    kind: directory
+    classification: portable
+    optional: true
+    containsSecretsRisk: false
+    personalPathSanitize: false
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: preserveClean
+  - id: custom-ui-css
+    description: Optional custom Windhawk UI stylesheet.
+    path: '%PROGRAMFILES%\Windhawk\windhawk.css'
+    kind: file
+    classification: portable
+    optional: true
+    containsSecretsRisk: false
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: scrubPersonalPaths
+registryKeys:
+  - id: windhawk-ui-settings
+    description: Windhawk UI application settings.
+    hive: HKLM
+    subKey: 'SOFTWARE\Windhawk\Settings'
+    classification: portable
+    containsSecretsRisk: false
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: scrubPersonalPaths
+  - id: windhawk-engine-settings
+    description: Windhawk engine global configuration and exclusion lists.
+    hive: HKLM
+    subKey: 'SOFTWARE\Windhawk\Engine\Settings'
+    classification: portable
+    containsSecretsRisk: false
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: scrubPersonalPaths
+  - id: windhawk-engine-mods
+    description: Windhawk per-mod enabled flags and user customization settings.
+    hive: HKLM
+    subKey: 'SOFTWARE\Windhawk\Engine\Mods'
+    classification: portable
+    containsSecretsRisk: false
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: scrubPersonalPaths
+  - id: windhawk-engine-mods-writable
+    description: Windhawk per-mod writable registry data excluding symbol cache references.
+    hive: HKLM
+    subKey: 'SOFTWARE\Windhawk\Engine\ModsWritable'
+    excludeValuePatterns:
+      - '*SymbolCache*'
+    classification: portable
+    containsSecretsRisk: false
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: scrubPersonalPaths
+  - id: windhawk-hkcu-user-overrides
+    description: Optional per-user Windhawk registry overrides removed during Resale handover.
+    hive: HKCU
+    subKey: 'Software\Windhawk'
+    classification: portable
+    optional: true
+    containsSecretsRisk: false
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+services:
+  - id: windhawk-service
+    serviceName: 'Windhawk'
+    displayName: 'Windhawk'
+    captureStartupType: true
+    isProtected: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+auditRules:
+  scanPathsForPiiAndSecrets:
+    - 'C:\ProgramData\Windhawk\Engine\ModsWritable'
+    - 'C:\ProgramData\Windhawk\ModsSource'
+  scanRegistryKeysForPersonalPaths:
+    - 'HKLM\SOFTWARE\Windhawk\Settings'
+    - 'HKLM\SOFTWARE\Windhawk\Engine\Settings'
+    - 'HKLM\SOFTWARE\Windhawk\Engine\Mods'
+    - 'HKLM\SOFTWARE\Windhawk\Engine\ModsWritable'
+backupRules:
+  includeInSnapshot: true
+  includeInPersonalClone: true
+  encryptRequired: false
+  excludeCaches:
+    - 'Engine\Symbols\**'
+    - 'Engine\ModsWritable\*\SymbolCache\**'
+    - '**\*.pdb'
+migrateRules:
+  autoRestore: true
+  wingetId: 'RamenSoftware.Windhawk'
+  crossMachineWarnings:
+    - 'OS-build-specific PDB symbol caches are excluded automatically and will re-download on first launch.'
+    - 'ModsSource is preserved so Windhawk can recompile mods if the target PC runs a different Windows build.'
+    - 'Portable Windhawk installations configured with Portable=1 store data outside C:\ProgramData\Windhawk.'
+sanitizeRules:
+  defaultResaleAction: KeepClean
+  allowKeepIntactWithoutWarning: false
+  stopProcesses:
+    - 'windhawk.exe'
+  stopServicesDuringModify:
+    - 'Windhawk'
+  stopAndDeleteServicesOnUninstall:
+    - 'Windhawk'
+  notes: >-
+    Stops the Windhawk service during modification, scrubs hardcoded C:\Users\<seller> personal paths
+    from HKLM\SOFTWARE\Windhawk\Engine\Mods and ModsWritable, deletes per-user HKCU overrides, and
+    preserves compiled mods cleanly for the buyer.

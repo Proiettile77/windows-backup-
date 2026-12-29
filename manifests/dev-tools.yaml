@@ -1,0 +1,596 @@
+schemaVersion: "1.0"
+id: dev-tools
+name: Developer Toolchain
+description: >-
+  Developer toolchain manifest for Git, OpenSSH (including Windows ssh-agent DPAPI registry store
+  HKCU\Software\OpenSSH\Agent\Keys), GnuPG, Visual Studio Code (Electron DPAPI state.vscdb),
+  PowerShell 5.1/7 (including PSReadLine ConsoleHost_history.txt), and Windows Terminal (Store and
+  Unpackaged), enforcing encrypted personal migration and total key/credential purge on Resale.
+category: dev-tools
+detect:
+  paths:
+    - '%USERPROFILE%\.gitconfig'
+    - '%USERPROFILE%\.ssh'
+    - '%APPDATA%\gnupg'
+    - '%APPDATA%\Code'
+    - '%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine'
+    - '%LOCALAPPDATA%\Microsoft\Windows Terminal'
+  registryKeys:
+    - 'HKCU\Software\OpenSSH\Agent\Keys'
+  wingetIds:
+    - 'Git.Git'
+    - 'GnuPG.GnuPG'
+    - 'Microsoft.VisualStudioCode'
+    - 'Microsoft.PowerShell'
+    - 'Microsoft.WindowsTerminal'
+  appxPackages:
+    - '*Microsoft.WindowsTerminal*'
+  services:
+    - 'ssh-agent'
+classification: personal
+apps:
+  - id: git
+    name: Git
+    wingetId: 'Git.Git'
+    defaultResaleAction: KeepClean
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%PROGRAMFILES%\Git'
+        - '%USERPROFILE%\.gitconfig'
+      wingetIds:
+        - 'Git.Git'
+    stopProcesses:
+      - 'git.exe'
+      - 'git-credential-manager.exe'
+    dpapiGuidance: >-
+      Git Credential Manager stores tokens inside Windows Credential Manager (DPAPI-protected).
+      Re-authenticate Git remotes via Git Credential Manager on the target PC.
+    notes: Keep-Clean retains Git binaries while deleting .gitconfig, .git-credentials, _netrc, and Credential Manager git:* tokens.
+  - id: openssh
+    name: OpenSSH Client and Agent
+    defaultResaleAction: UninstallCompletely
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%USERPROFILE%\.ssh'
+      registryKeys:
+        - 'HKCU\Software\OpenSSH\Agent\Keys'
+      services:
+        - 'ssh-agent'
+    stopProcesses:
+      - 'ssh.exe'
+      - 'ssh-agent.exe'
+    dpapiGuidance: >-
+      Windows OpenSSH ssh-agent persists added private keys in HKCU\Software\OpenSSH\Agent\Keys
+      encrypted with User DPAPI. After restoring your encrypted .ssh keys on the target PC, re-add
+      them using ssh-add.
+    notes: Always deletes both %USERPROFILE%\.ssh and HKCU\Software\OpenSSH\Agent\Keys during Resale handover.
+  - id: gpg
+    name: GnuPG
+    wingetId: 'GnuPG.GnuPG'
+    defaultResaleAction: UninstallCompletely
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%APPDATA%\gnupg'
+        - '%USERPROFILE%\.gnupg'
+      wingetIds:
+        - 'GnuPG.GnuPG'
+    stopProcesses:
+      - 'gpg-agent.exe'
+      - 'dirmngr.exe'
+    dpapiGuidance: >-
+      GPG private keyrings are encrypted inside the WinShift personal clone bundle; unlock with your
+      GPG passphrase on the target PC rather than copying live gpg-agent memory caches.
+    notes: Terminates gpg-agent/dirmngr and irreversibly deletes %APPDATA%\gnupg and %USERPROFILE%\.gnupg on Resale.
+  - id: vscode
+    name: Visual Studio Code
+    wingetId: 'Microsoft.VisualStudioCode'
+    defaultResaleAction: KeepClean
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%APPDATA%\Code'
+        - '%USERPROFILE%\.vscode'
+        - '%LOCALAPPDATA%\Programs\Microsoft VS Code'
+      wingetIds:
+        - 'Microsoft.VisualStudioCode'
+    stopProcesses:
+      - 'Code.exe'
+      - 'Code - Insiders.exe'
+    dpapiGuidance: >-
+      VS Code Local State, Network\Cookies, and state.vscdb secret:// entries (GitHub, Copilot, and
+      extension SecretStorage) are encrypted with Electron DPAPI safeStorage. Use VS Code Settings
+      Sync and re-authenticate extensions cleanly on the target PC.
+    notes: Keep-Clean removes %APPDATA%\Code and %USERPROFILE%\.vscode so the buyer starts with a clean VS Code installation.
+  - id: powershell
+    name: PowerShell
+    wingetId: 'Microsoft.PowerShell'
+    defaultResaleAction: KeepClean
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%USERPROFILE%\Documents\PowerShell'
+        - '%USERPROFILE%\Documents\WindowsPowerShell'
+        - '%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine'
+      wingetIds:
+        - 'Microsoft.PowerShell'
+    dpapiGuidance: >-
+      PowerShell Export-Clixml PSCredential files are encrypted using Windows User DPAPI and cannot
+      decrypt on a different PC; recreate credentials on the target machine.
+    notes: Always deletes PSReadLine *_history.txt command histories and user profile scripts on Resale.
+  - id: windows-terminal
+    name: Windows Terminal
+    wingetId: 'Microsoft.WindowsTerminal'
+    defaultResaleAction: KeepClean
+    allowKeepIntactWithoutWarning: false
+    detect:
+      paths:
+        - '%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal*\LocalState\settings.json'
+        - '%LOCALAPPDATA%\Microsoft\Windows Terminal\settings.json'
+      wingetIds:
+        - 'Microsoft.WindowsTerminal'
+      appxPackages:
+        - '*Microsoft.WindowsTerminal*'
+    stopProcesses:
+      - 'WindowsTerminal.exe'
+    notes: >-
+      Migrates settings.json and ProgramData Fragments while excluding runtime state.json; resets
+      per-user settings and scrubs ProgramData Fragments on Resale.
+paths:
+  - id: git-config
+    appId: git
+    description: Global .gitconfig (contains user.name, user.email, aliases, and signing key ID).
+    path: '%USERPROFILE%\.gitconfig'
+    kind: file
+    classification: portable
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: git-ignore-global
+    appId: git
+    description: Global Git ignore patterns file.
+    path: '%USERPROFILE%\.gitignore_global'
+    kind: file
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: git-xdg-config
+    appId: git
+    description: XDG Git configuration directory (%USERPROFILE%\.config\git).
+    path: '%USERPROFILE%\.config\git'
+    kind: directory
+    classification: portable
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: git-credentials-plaintext
+    appId: git
+    description: Plaintext .git-credentials token file (always encrypted in bundle; destroyed on Resale).
+    path: '%USERPROFILE%\.git-credentials'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: git-netrc-underscore
+    appId: git
+    description: Windows _netrc credential file containing remote login tokens.
+    path: '%USERPROFILE%\_netrc'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: git-netrc-dot
+    appId: git
+    description: Unix-style .netrc credential file containing remote login tokens.
+    path: '%USERPROFILE%\.netrc'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: windows-credman-local
+    appId: git
+    description: Local Windows Credential Manager DPAPI blobs (including Git Credential Manager entries).
+    path: '%LOCALAPPDATA%\Microsoft\Credentials'
+    kind: directory
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Windows Credential Manager blobs are User-DPAPI encrypted; re-authenticate Git Credential Manager and remote accounts on the new PC.'
+  - id: windows-credman-roaming
+    appId: git
+    description: Roaming Windows Credential Manager DPAPI blobs.
+    path: '%APPDATA%\Microsoft\Credentials'
+    kind: directory
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'Roaming Windows Credential Manager blobs are User-DPAPI encrypted and cannot transfer raw across PCs; re-authenticate cleanly on the target PC.'
+  - id: ssh-config
+    appId: openssh
+    description: OpenSSH client host aliases and configuration (%USERPROFILE%\.ssh\config).
+    path: '%USERPROFILE%\.ssh\config'
+    kind: file
+    classification: portable
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: ssh-directory
+    appId: openssh
+    description: Complete %USERPROFILE%\.ssh directory (private keys, known_hosts, authorized_keys).
+    path: '%USERPROFILE%\.ssh'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: gpg-appdata-keyring
+    appId: gpg
+    description: Windows GnuPG keyring directory (%APPDATA%\gnupg) including private-keys-v1.d.
+    path: '%APPDATA%\gnupg'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: gpg-home-keyring
+    appId: gpg
+    description: Home-directory GnuPG keyring (%USERPROFILE%\.gnupg) for Git Bash / MSYS2 GPG.
+    path: '%USERPROFILE%\.gnupg'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: vscode-settings
+    appId: vscode
+    description: Visual Studio Code User settings.json.
+    path: '%APPDATA%\Code\User\settings.json'
+    kind: file
+    classification: portable
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: vscode-keybindings
+    appId: vscode
+    description: Visual Studio Code custom keybindings.json.
+    path: '%APPDATA%\Code\User\keybindings.json'
+    kind: file
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: vscode-snippets
+    appId: vscode
+    description: Visual Studio Code custom code snippets directory.
+    path: '%APPDATA%\Code\User\snippets'
+    kind: directory
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: vscode-profiles
+    appId: vscode
+    description: Visual Studio Code named profile settings directory.
+    path: '%APPDATA%\Code\User\profiles'
+    kind: directory
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: vscode-extensions-manifest
+    appId: vscode
+    description: Visual Studio Code installed extensions manifest (extensions.json).
+    path: '%USERPROFILE%\.vscode\extensions\extensions.json'
+    kind: file
+    classification: portable
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: vscode-local-state
+    appId: vscode
+    description: VS Code Electron Local State containing User-DPAPI os_crypt master key.
+    path: '%APPDATA%\Code\Local State'
+    kind: file
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'VS Code Local State DPAPI key is bound to this machine; sign in with VS Code Settings Sync on the target PC.'
+  - id: vscode-state-vscdb
+    appId: vscode
+    description: VS Code globalStorage state.vscdb holding DPAPI-protected secret:// extension tokens.
+    path: '%APPDATA%\Code\User\globalStorage\state.vscdb'
+    kind: file
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'VS Code state.vscdb secret:// tokens (GitHub, Copilot, extension auth) are DPAPI-bound; re-authenticate extensions cleanly on the new PC.'
+  - id: vscode-cookies
+    appId: vscode
+    description: VS Code Electron Network Cookies protected by DPAPI safeStorage.
+    path: '%APPDATA%\Code\Network\Cookies'
+    kind: file
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'VS Code Electron cookies are DPAPI-bound; re-authenticate accounts cleanly after launching VS Code on the target PC.'
+  - id: vscode-history
+    appId: vscode
+    description: VS Code local file edit History directory.
+    path: '%APPDATA%\Code\User\History'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: vscode-workspace-storage
+    appId: vscode
+    description: VS Code workspaceStorage containing per-repository paths and local state.
+    path: '%APPDATA%\Code\User\workspaceStorage'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: vscode-backups
+    appId: vscode
+    description: VS Code unsaved editor buffer backups.
+    path: '%APPDATA%\Code\Backups'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: vscode-global-storage-json
+    appId: vscode
+    description: VS Code globalStorage\storage.json listing recently opened folders and files.
+    path: '%APPDATA%\Code\User\globalStorage\storage.json'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: vscode-appdata-wipe
+    appId: vscode
+    description: Full %APPDATA%\Code directory wiped on Resale handover.
+    path: '%APPDATA%\Code'
+    kind: directory
+    classification: personal
+    containsSecretsRisk: true
+    excludeGlobs:
+      - 'Cache\**'
+      - 'CachedData\**'
+      - 'Code Cache\**'
+      - 'GPUCache\**'
+      - 'Crashpad\**'
+      - 'logs\**'
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: vscode-dotfolder-wipe
+    appId: vscode
+    description: Full %USERPROFILE%\.vscode directory wiped on Resale handover.
+    path: '%USERPROFILE%\.vscode'
+    kind: directory
+    classification: personal
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: powershell7-profiles
+    appId: powershell
+    description: PowerShell 7+ user profiles and local modules directory.
+    path: '%USERPROFILE%\Documents\PowerShell'
+    kind: directory
+    classification: portable
+    containsSecretsRisk: true
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: powershell5-profiles
+    appId: powershell
+    description: Windows PowerShell 5.1 user profiles and local modules directory.
+    path: '%USERPROFILE%\Documents\WindowsPowerShell'
+    kind: directory
+    classification: portable
+    containsSecretsRisk: true
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: psreadline-console-history
+    appId: powershell
+    description: PSReadLine plaintext command history (ConsoleHost_history.txt) — frequent credential leak vector.
+    path: '%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt'
+    kind: file
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: psreadline-all-histories
+    appId: powershell
+    description: All PSReadLine host command history files (e.g., Visual Studio Code Host_history.txt).
+    path: '%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine\*_history.txt'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: powershell-transcripts
+    appId: powershell
+    description: PowerShell session transcript logs purged during Resale handover.
+    path: '%USERPROFILE%\Documents\PowerShell_transcript.*'
+    kind: glob
+    classification: personal
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: wt-store-settings
+    appId: windows-terminal
+    description: Microsoft Store Windows Terminal settings.json across package family variants.
+    path: '%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal_*\LocalState\settings.json'
+    kind: glob
+    classification: portable
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: wt-preview-settings
+    appId: windows-terminal
+    description: Microsoft Store Windows Terminal Preview settings.json.
+    path: '%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminalPreview_*\LocalState\settings.json'
+    kind: glob
+    classification: portable
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: wt-unpackaged-settings
+    appId: windows-terminal
+    description: Unpackaged Windows Terminal settings.json (Scoop/Chocolatey/portable installs).
+    path: '%LOCALAPPDATA%\Microsoft\Windows Terminal\settings.json'
+    kind: file
+    classification: portable
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: delete
+  - id: wt-programdata-fragments
+    appId: windows-terminal
+    description: Machine-wide Windows Terminal JSON profile fragments audited for personal paths.
+    path: '%PROGRAMDATA%\Microsoft\Windows Terminal\Fragments'
+    kind: directory
+    classification: portable
+    personalPathSanitize: true
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: scrubPersonalPaths
+  - id: wt-store-state
+    appId: windows-terminal
+    description: Windows Terminal Store runtime window state.json (never migrated across PCs).
+    path: '%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal*\LocalState\state.json'
+    kind: glob
+    classification: personal
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+  - id: wt-unpackaged-state
+    appId: windows-terminal
+    description: Unpackaged Windows Terminal runtime state.json (never migrated across PCs).
+    path: '%LOCALAPPDATA%\Microsoft\Windows Terminal\state.json'
+    kind: file
+    classification: personal
+    backupAction: exclude
+    migrateAction: exclude
+    sanitizeAction: delete
+registryKeys:
+  - id: openssh-agent-keys
+    appId: openssh
+    description: Windows OpenSSH ssh-agent persisted private keys encrypted with User DPAPI.
+    hive: HKCU
+    subKey: 'Software\OpenSSH\Agent\Keys'
+    classification: dpapi
+    containsSecretsRisk: true
+    backupAction: exclude
+    migrateAction: skipDpapiWithGuidance
+    sanitizeAction: delete
+    dpapiGuidance: 'HKCU\Software\OpenSSH\Agent\Keys stores User-DPAPI encrypted SSH private keys; re-add restored keys via ssh-add on the target PC.'
+services:
+  - id: openssh-agent-service
+    appId: openssh
+    serviceName: 'ssh-agent'
+    displayName: 'OpenSSH Authentication Agent'
+    captureStartupType: true
+    isProtected: false
+    backupAction: include
+    migrateAction: copy
+    sanitizeAction: preserveIntact
+auditRules:
+  forbiddenPaths:
+    - '%USERPROFILE%\.ssh'
+    - '%APPDATA%\gnupg'
+    - '%USERPROFILE%\.gnupg'
+    - '%USERPROFILE%\.git-credentials'
+    - '%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt'
+    - '%APPDATA%\Code'
+  forbiddenRegistryKeys:
+    - 'HKCU\Software\OpenSSH\Agent\Keys'
+  scanPathsForPiiAndSecrets:
+    - '%PROGRAMDATA%\Microsoft\Windows Terminal\Fragments'
+  customSecretPatterns:
+    - '\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b'
+    - '\bgithub_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}\b'
+    - '-----BEGIN (?:OPENSSH|RSA|EC|DSA|PGP|ENCRYPTED) PRIVATE KEY-----'
+backupRules:
+  includeInSnapshot: true
+  includeInPersonalClone: true
+  encryptRequired: true
+  excludeCaches:
+    - 'Cache\**'
+    - 'CachedData\**'
+    - 'Code Cache\**'
+    - 'GPUCache\**'
+    - 'Crashpad\**'
+    - 'logs\**'
+migrateRules:
+  autoRestore: true
+  dpapiGuidance: >-
+    Windows Credential Manager (Git Credential Manager), HKCU\Software\OpenSSH\Agent\Keys, and VS
+    Code Electron DPAPI state.vscdb/Local State cannot migrate raw across machines. Re-add SSH keys
+    via ssh-add, sign in to Git Credential Manager, and enable VS Code Settings Sync on the target PC.
+  crossMachineWarnings:
+    - 'Windows OpenSSH ssh-agent registry keys are User-DPAPI bound; run ssh-add after restoring %USERPROFILE%\.ssh.'
+    - 'VS Code state.vscdb secret:// entries require re-authenticating GitHub, Copilot, and cloud extensions on the target PC.'
+    - 'Review Windows Terminal settings.json for machine-specific startingDirectory paths or custom background images.'
+sanitizeRules:
+  defaultResaleAction: KeepClean
+  allowKeepIntactWithoutWarning: false
+  stopProcesses:
+    - 'Code.exe'
+    - 'WindowsTerminal.exe'
+    - 'ssh-agent.exe'
+    - 'gpg-agent.exe'
+    - 'dirmngr.exe'
+  verifyAbsentOnAudit:
+    - '%USERPROFILE%\.ssh'
+    - '%APPDATA%\gnupg'
+    - '%USERPROFILE%\.gnupg'
+    - '%USERPROFILE%\.git-credentials'
+    - '%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt'
+    - '%APPDATA%\Code'
+  notes: >-
+    Irreversibly removes SSH private keys and OpenSSH Agent\Keys registry entries, GPG keyrings,
+    Git credentials, PSReadLine command history, and VS Code/Windows Terminal personal state while
+    allowing clean developer binaries to remain installed if selected.

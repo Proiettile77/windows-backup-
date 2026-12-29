@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: Proiettile77.WinShift
+PackageVersion: __VERSION__
+Platform:
+  - Windows.Desktop
+MinimumOSVersion: 10.0.19041.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: winshift.exe
+    PortableCommandAlias: winshift
+  - RelativeFilePath: WinShift.Gui.exe
+    PortableCommandAlias: winshift-gui
+ElevationRequirement: elevatesSelf
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/Proiettile77/windows-backup-/releases/download/__TAG__/WinShift-__VERSION__-win-x64.zip
+    InstallerSha256: __INSTALLER_SHA256__
+ManifestType: installer
+ManifestVersion: 1.10.0

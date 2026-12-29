@@ -1,0 +1,100 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without leading v (e.g. 1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    name: Build Windows x64 Single-File Release & Checksums
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: meta
+        shell: pwsh
+        run: |
+          $raw = if ("${{ inputs.version }}" -ne "") { "${{ inputs.version }}" } else { "${{ github.ref_name }}".TrimStart('v') }
+          "version=$raw" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=v$raw" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run full verification test suite before packaging
+        run: |
+          dotnet build WinShift.sln -c Release --no-incremental
+          dotnet test WinShift.sln -c Release --no-build
+
+      - name: Publish self-contained single-file win-x64 CLI & GUI binaries
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path dist/stage, dist/release | Out-Null
+
+          dotnet publish src/Cli/WinShift.Cli.csproj -c Release -r win-x64 `
+            --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true `
+            -p:Version=$ver -o dist/stage/cli
+
+          dotnet publish src/Gui/WinShift.Gui.csproj -c Release -r win-x64 `
+            --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true `
+            -p:Version=$ver -o dist/stage/gui
+
+          New-Item -ItemType Directory -Force -Path dist/stage/bundle/manifests, dist/stage/bundle/schemas | Out-Null
+          Copy-Item dist/stage/cli/winshift.exe dist/stage/bundle/winshift.exe
+          Copy-Item dist/stage/gui/WinShift.Gui.exe dist/stage/bundle/WinShift.Gui.exe
+          Copy-Item manifests/*.yaml dist/stage/bundle/manifests/
+          Copy-Item schemas/manifest.schema.json dist/stage/bundle/schemas/
+          Copy-Item LICENSE, README.md, SECURITY.md, docs/RECOVERY_GUIDE.md dist/stage/bundle/
+
+          $zipName = "WinShift-$ver-win-x64.zip"
+          Compress-Archive -Path dist/stage/bundle/* -DestinationPath "dist/release/$zipName" -Force
+          Copy-Item dist/stage/cli/winshift.exe "dist/release/winshift-$ver-win-x64.exe"
+          Copy-Item dist/stage/gui/WinShift.Gui.exe "dist/release/WinShift.Gui-$ver-win-x64.exe"
+
+      - name: Generate SHA256SUMS.txt and render WinGet manifest templates
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $lines = @()
+          Get-ChildItem dist/release -File | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash -Algorithm SHA256 -Path $_.FullName).Hash.ToLowerInvariant()
+            $lines += "$hash  $($_.Name)"
+          }
+          $lines | Set-Content -Path dist/release/SHA256SUMS.txt -Encoding ascii
+
+          $zipHash = (Get-FileHash -Algorithm SHA256 -Path "dist/release/WinShift-$ver-win-x64.zip").Hash.ToUpperInvariant()
+          New-Item -ItemType Directory -Force -Path dist/release/winget | Out-Null
+          Get-ChildItem packaging/winget/*.yaml | ForEach-Object {
+            $content = Get-Content $_.FullName -Raw
+            $content = $content.Replace('__VERSION__', $ver).Replace('__TAG__', $tag).Replace('__INSTALLER_SHA256__', $zipHash)
+            Set-Content -Path "dist/release/winget/$($_.Name)" -Value $content -Encoding utf8
+          }
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/release/WinShift-*-win-x64.zip
+            dist/release/winshift-*-win-x64.exe
+            dist/release/WinShift.Gui-*-win-x64.exe
+            dist/release/SHA256SUMS.txt
+            dist/release/winget/*.yaml
+          generate_release_notes: true
