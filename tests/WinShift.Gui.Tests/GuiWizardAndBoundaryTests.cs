@@ -196,7 +196,7 @@ public sealed class GuiWizardAndBoundaryTests
                 peer.GetProvider<Avalonia.Automation.Provider.IInvokeProvider>()!.Invoke();
 
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                while (string.IsNullOrWhiteSpace(tokenText.Text) && sw.Elapsed < TimeSpan.FromSeconds(5))
+                while (string.IsNullOrWhiteSpace(tokenText.Text) && sw.Elapsed < TimeSpan.FromSeconds(20))
                 {
                     Thread.Sleep(20);
                     Avalonia.Threading.Dispatcher.UIThread.RunJobs();

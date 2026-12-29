@@ -39,7 +39,7 @@ jobs:
       - name: Run full verification test suite before packaging
         run: |
           dotnet build WinShift.sln -c Release --no-incremental
-          dotnet test WinShift.sln -c Release --no-build
+          dotnet test WinShift.sln -c Release --no-build -m:1
 
       - name: Publish self-contained single-file win-x64 CLI & GUI binaries
         shell: pwsh
