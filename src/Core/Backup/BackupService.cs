@@ -717,7 +717,23 @@ public sealed class BackupService : IBackupService
             .OrderBy(static s => s.Id, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        var dismXmlRaw = await _platform.SystemStateProvider.ExportDismDefaultAssociationsXmlAsync(cancellationToken).ConfigureAwait(false);
+        string? dismXmlRaw = null;
+        if (!_platform.PrivilegeChecker.IsElevated())
+        {
+            warnings.Add("DISM default file associations export requires Administrator (UAC) elevation; skipped during standard-user backup.");
+        }
+        else
+        {
+            try
+            {
+                dismXmlRaw = await _platform.SystemStateProvider.ExportDismDefaultAssociationsXmlAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (WinShiftException ex) when (ex.ExitCode == WinShiftExitCode.ElevationRequired)
+            {
+                warnings.Add("DISM default file associations export requires Administrator (UAC) elevation; skipped during standard-user backup.");
+            }
+        }
+
         var dismXml = string.IsNullOrWhiteSpace(dismXmlRaw) ? null : dismXmlRaw;
 
         var sortedFiles = filesByCanonicalPath.Values

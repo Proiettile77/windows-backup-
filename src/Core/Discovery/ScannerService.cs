@@ -97,7 +97,7 @@ public sealed class ScannerService : IScannerService
                 ScanPowerPlanRules(manifest, allPowerPlans, items);
                 ScanScheduledTaskRules(manifest, allScheduledTasks, items);
                 ScanStartupRules(manifest, allStartupEntries, items);
-                await ScanDefaultAssociationsRulesAsync(manifest, items, cancellationToken).ConfigureAwait(false);
+                await ScanDefaultAssociationsRulesAsync(manifest, items, warnings, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -490,6 +490,7 @@ public sealed class ScannerService : IScannerService
     private async Task ScanDefaultAssociationsRulesAsync(
         ManifestDefinition manifest,
         List<ScannedItem> items,
+        List<string> warnings,
         CancellationToken cancellationToken)
     {
         var rules = manifest.DefaultAssociations;
@@ -498,9 +499,24 @@ public sealed class ScannerService : IScannerService
             return;
         }
 
-        var xml = await _platform.SystemStateProvider
-            .ExportDismDefaultAssociationsXmlAsync(cancellationToken)
-            .ConfigureAwait(false);
+        string? xml = null;
+        if (!_platform.PrivilegeChecker.IsElevated())
+        {
+            warnings.Add("DISM default file associations export requires Administrator (UAC) elevation; skipped during standard-user scan.");
+        }
+        else
+        {
+            try
+            {
+                xml = await _platform.SystemStateProvider
+                    .ExportDismDefaultAssociationsXmlAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (WinShiftException ex) when (ex.ExitCode == WinShiftExitCode.ElevationRequired)
+            {
+                warnings.Add("DISM default file associations export requires Administrator (UAC) elevation; skipped during standard-user scan.");
+            }
+        }
 
         items.Add(new ScannedItem(
             Id: $"{manifest.Id}:default-associations",
